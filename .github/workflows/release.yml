@@ -1,39 +1,64 @@
 name: Publish LiteMesh
 on:
   push:
-    tags: ['v*']
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
+  plan:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      releases: ${{ steps.plan.outputs.releases }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: plan
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: echo "releases=$(python .github/release_plan.py)" >> "$GITHUB_OUTPUT"
+
   build:
-    if: startsWith(github.ref, 'refs/tags/v')
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.releases) }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.sha }}
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Verify tag and build distributions
+      - name: Build distributions
+        env:
+          SETUPTOOLS_SCM_PRETEND_VERSION_FOR_LITEMESH: ${{ matrix.version }}
         run: |
-          python -c 'import os,tomllib; assert os.environ["GITHUB_REF_NAME"] == "v"+tomllib.load(open("pyproject.toml","rb"))["project"]["version"]'
           python -m pip install build twine
           python -m build
           python -m twine check --strict dist/*
       - name: Test the installed wheel
         run: |
-          python -m pip install dist/*.whl pytest
+          python -m pip install dist/litemesh-${{ matrix.version }}-*.whl pytest
           cd "$RUNNER_TEMP"
           PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python -m pytest -q "$GITHUB_WORKSPACE/tests" "$GITHUB_WORKSPACE/tmax-subagent-async-spawn/tests"
       - uses: actions/upload-artifact@v4
         with:
-          name: distributions
+          name: distributions-${{ matrix.version }}
           path: dist/
           if-no-files-found: error
+          overwrite: true
+
   publish:
-    needs: build
+    needs: [plan, build]
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
@@ -41,6 +66,30 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: distributions
+          pattern: distributions-*
+          merge-multiple: true
           path: dist/
       - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          skip-existing: true
+
+  tag:
+    needs: [plan, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Tag published commits
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASES: ${{ needs.plan.outputs.releases }}
+        run: |
+          repo="repos/$GITHUB_REPOSITORY/git"
+          while read -r sha version; do
+            ref="tags/v$version"
+            if existing=$(gh api "$repo/ref/$ref" --jq .object.sha 2>/dev/null); then
+              test "$existing" = "$sha"
+            else
+              gh api "$repo/refs" -f ref="refs/$ref" -f sha="$sha"
+            fi
+          done < <(jq -r '.[] | [.sha, .version] | @tsv' <<< "$RELEASES")

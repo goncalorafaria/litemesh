@@ -462,3 +462,15 @@ All modules below are in [true-multiagent/src/](true-multiagent/src/):
 - `terminal_tools.py` and `environments/` select the tools and grade the task. `podman.py` translates model tool calls. The [LiteRegistry Podman client](https://github.com/goncalorafaria/literegistry/blob/b49555fbc4fa99ff4de6d24fab747ca02fe7c386/literegistry_podman_client/src/literegistry_podman_client/streaming.py) owns streaming execution, command IDs, reads, and cleanup.
 - `messaging.py`: mailboxes, inboxes, messaging tools, and `wait`.
 - `prompts/` and `tools/`: prompt text and tool JSON schemas.
+
+## Publishing
+
+Every push to `main` rebuilds the [docs](https://goncalorafaria.github.io/litemesh/)
+from `docs/` and `mkdocs.yml`. Edit the Markdown files there to update the site.
+
+Each first-parent commit on `main` gets a patch version, starting at 0.1.1.
+A push with three linear commits produces three versions. A merge commit gets
+one version for the merged branch. The [release workflow](.github/workflows/release.yml)
+tests each installed wheel before publishing the batch to PyPI and tagging each
+commit. Re-run a failed workflow to retry the same versions. Preserve main's
+history because [patch numbers](.github/release_plan.py) depend on it.

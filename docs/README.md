@@ -6,6 +6,8 @@ A [Mesh](https://github.com/goncalorafaria/litemesh/blob/main/litemesh/mesh.py) 
 
 ## Install
 
+[Latest release on PyPI](https://pypi.org/project/litemesh/) · [Source and tags](https://github.com/goncalorafaria/litemesh/tags)
+
 Use Python 3.12.
 
 ```bash

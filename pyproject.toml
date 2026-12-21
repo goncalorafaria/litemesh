@@ -1,10 +1,10 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=68", "setuptools-scm>=8"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "litemesh"
-version = "0.1.0"
+dynamic = ["version"]
 description = "Multi-agent research and TMax terminal harnesses for Verifiers"
 readme = "PYPI.md"
 requires-python = ">=3.12,<3.13"
@@ -31,6 +31,9 @@ primebeaker = ["primebeaker>=0.4.0"]
 tmax-async-spawn = "tmax_async_spawn.basic_inference_demo:cli"
 tmax-sync = "tmax_async_spawn.sync:cli"
 tmax-infer = "tmax_subagent_async.basic_inference_demo:cli"
+
+[tool.setuptools_scm]
+fallback_version = "0.0.0+local"
 
 [tool.setuptools]
 packages = ["litemesh", "litemesh.coop", "litemesh.io", "litemesh.storage", "litemesh.libraries", "litemesh.misc", "agent_search", "agent_terminal", "tmax_subagent_async", "tmax_subagent_async.environments", "tmax_async_spawn"]
