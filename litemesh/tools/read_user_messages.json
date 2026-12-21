@@ -1,0 +1,8 @@
+{
+  "type": "function",
+  "function": {
+    "name": "read_user_messages",
+    "description": "Read and clear your unread messages from the user in arrival order. Peer messages stay in read_messages.",
+    "parameters": {"type": "object", "properties": {}, "additionalProperties": false}
+  }
+}

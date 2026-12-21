@@ -1,0 +1,1 @@
+Read pending messages with read_messages.

@@ -1,0 +1,24 @@
+{
+  "type": "function",
+  "function": {
+    "name": "bash",
+    "description": "Execute a command in the team's shared task container. Calls execute concurrently; all agents see the same filesystem. Commands do not submit the task.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "command": {
+          "type": "string"
+        },
+        "timeout": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 60
+        }
+      },
+      "required": [
+        "command"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "type": "function",
+  "function": {
+    "name": "bash",
+    "description": "Run a command in the shared container and wait for its complete result. No background command handle is returned.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "command": {
+          "type": "string"
+        },
+        "timeout": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 60
+        }
+      },
+      "required": [
+        "command"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

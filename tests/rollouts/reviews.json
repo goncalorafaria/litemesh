@@ -1,0 +1,124 @@
+[
+  {
+    "call": 0,
+    "agent": "agent_19",
+    "tool": "wait",
+    "args": {
+      "events": [
+        "review_ready"
+      ],
+      "resource_id": "api.py"
+    }
+  },
+  {
+    "call": 1,
+    "agent": "agent_27",
+    "tool": "request_review",
+    "args": {
+      "to": "agent_19",
+      "file": "tests.py",
+      "notes": "Check coverage"
+    }
+  },
+  {
+    "reply": 1,
+    "agent": "agent_27",
+    "result": {
+      "queued": true,
+      "pending_reviews": []
+    }
+  },
+  {
+    "call": 3,
+    "agent": "agent_33",
+    "tool": "request_review",
+    "args": {
+      "to": "agent_19",
+      "file": "api.py",
+      "notes": "Private API review"
+    }
+  },
+  {
+    "reply": 3,
+    "agent": "agent_33",
+    "result": {
+      "queued": true,
+      "pending_reviews": []
+    }
+  },
+  {
+    "reply": 0,
+    "agent": "agent_19",
+    "result": {
+      "reason": "review_ready",
+      "resource_id": "api.py",
+      "pending_reviews": [
+        "tests.py",
+        "api.py"
+      ]
+    }
+  },
+  {
+    "call": 6,
+    "agent": "agent_64",
+    "tool": "check_notifications",
+    "args": {}
+  },
+  {
+    "reply": 6,
+    "agent": "agent_64",
+    "result": {
+      "pending_reviews": []
+    }
+  },
+  {
+    "call": 8,
+    "agent": "agent_19",
+    "tool": "check_notifications",
+    "args": {}
+  },
+  {
+    "reply": 8,
+    "agent": "agent_19",
+    "result": {
+      "pending_reviews": [
+        "tests.py",
+        "api.py"
+      ]
+    }
+  },
+  {
+    "call": 10,
+    "agent": "agent_19",
+    "tool": "read_reviews",
+    "args": {}
+  },
+  {
+    "reply": 10,
+    "agent": "agent_19",
+    "result": {
+      "reviews": [
+        {
+          "notes": "Check coverage"
+        },
+        {
+          "notes": "Private API review"
+        }
+      ],
+      "pending_reviews": []
+    }
+  },
+  {
+    "call": 12,
+    "agent": "agent_19",
+    "tool": "check_notifications",
+    "args": {}
+  },
+  {
+    "reply": 12,
+    "agent": "agent_19",
+    "result": {
+      "pending_reviews": []
+    }
+  }
+]

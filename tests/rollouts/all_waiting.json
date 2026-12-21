@@ -1,0 +1,162 @@
+[
+  {
+    "call": 0,
+    "agent": "agent_19",
+    "tool": "wait",
+    "args": {
+      "events": [
+        "messaging_all"
+      ]
+    }
+  },
+  {
+    "call": 1,
+    "agent": "agent_27",
+    "tool": "wait",
+    "args": {
+      "events": [
+        "messaging_all"
+      ]
+    }
+  },
+  {
+    "call": 2,
+    "agent": "agent_33",
+    "tool": "wait",
+    "args": {
+      "events": [
+        "messaging_all"
+      ]
+    }
+  },
+  {
+    "call": 3,
+    "agent": "agent_64",
+    "tool": "wait",
+    "args": {
+      "events": [
+        "messaging_all"
+      ]
+    }
+  },
+  {
+    "reply": 0,
+    "agent": "agent_19",
+    "result": {
+      "reason": "all_waiting",
+      "waiting_workers": [
+        "agent_27",
+        "agent_33",
+        "agent_64"
+      ],
+      "unread_by_sender": {}
+    }
+  },
+  {
+    "call": 5,
+    "agent": "agent_19",
+    "tool": "message",
+    "args": {
+      "to": "all",
+      "text": "Unblocked. Continue independent checks."
+    }
+  },
+  {
+    "reply": 5,
+    "agent": "agent_19",
+    "result": {
+      "sent": true,
+      "unread_by_sender": {}
+    }
+  },
+  {
+    "reply": 1,
+    "agent": "agent_27",
+    "result": {
+      "reason": "inbox",
+      "unread_by_sender": {
+        "agent_19": 1
+      }
+    }
+  },
+  {
+    "reply": 2,
+    "agent": "agent_33",
+    "result": {
+      "reason": "inbox",
+      "unread_by_sender": {
+        "agent_19": 1
+      }
+    }
+  },
+  {
+    "reply": 3,
+    "agent": "agent_64",
+    "result": {
+      "reason": "inbox",
+      "unread_by_sender": {
+        "agent_19": 1
+      }
+    }
+  },
+  {
+    "call": 10,
+    "agent": "agent_27",
+    "tool": "read_messages",
+    "args": {}
+  },
+  {
+    "reply": 10,
+    "agent": "agent_27",
+    "result": {
+      "messages": [
+        {
+          "from": "agent_19",
+          "text": "Unblocked. Continue independent checks.",
+          "to": "all"
+        }
+      ],
+      "unread_by_sender": {}
+    }
+  },
+  {
+    "call": 12,
+    "agent": "agent_33",
+    "tool": "read_messages",
+    "args": {}
+  },
+  {
+    "reply": 12,
+    "agent": "agent_33",
+    "result": {
+      "messages": [
+        {
+          "from": "agent_19",
+          "text": "Unblocked. Continue independent checks.",
+          "to": "all"
+        }
+      ],
+      "unread_by_sender": {}
+    }
+  },
+  {
+    "call": 14,
+    "agent": "agent_64",
+    "tool": "read_messages",
+    "args": {}
+  },
+  {
+    "reply": 14,
+    "agent": "agent_64",
+    "result": {
+      "messages": [
+        {
+          "from": "agent_19",
+          "text": "Unblocked. Continue independent checks.",
+          "to": "all"
+        }
+      ],
+      "unread_by_sender": {}
+    }
+  }
+]

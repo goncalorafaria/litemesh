@@ -1,0 +1,19 @@
+{
+  "type": "function",
+  "function": {
+    "name": "submit",
+    "description": "Finish your assigned subtask and return this report to the waiting parent. Does not grade or close the shared container.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "summary": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "summary"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

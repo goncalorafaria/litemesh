@@ -1,0 +1,19 @@
+{
+  "type": "function",
+  "function": {
+    "name": "webterminal",
+    "description": "Read source documents with browse URL | rg/head/sed.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "command": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "command"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

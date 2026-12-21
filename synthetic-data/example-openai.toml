@@ -1,0 +1,14 @@
+description = "TMax v1.1 streaming spawn rollouts comparing delegation and independent review."
+head = "head+sqlite:///weka/example/registries/tmax-synthetic.sqlite3"
+model = "served-model"
+input_path = "/weka/example/tmax/tasks.jsonl"
+rollouts = 10000
+concurrency = 256
+hint_files = ["hints/delegate.txt", "hints/review.txt"]
+inference_backend = "openai"
+terminal_mode = "streaming"
+max_agents = 33
+max_depth = 1
+max_output_tokens_per_agent = 65536
+max_turns_per_agent = 256
+timeout_seconds = 14400

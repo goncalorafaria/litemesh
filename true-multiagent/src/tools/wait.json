@@ -1,0 +1,12 @@
+{
+  "type": "function",
+  "function": {
+    "name": "wait",
+    "description": "Yield until a peer message arrives without generating or polling. Existing unread messages resume you immediately; use read_messages for contents. If all members wait or finish, the work phase ends. This sends no message and creates no barrier.",
+    "parameters": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    }
+  }
+}

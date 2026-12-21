@@ -1,0 +1,23 @@
+{
+  "type": "function",
+  "function": {
+    "name": "evidence_library",
+    "description": "Read shared evidence. Optional filters match exactly. Only returned records are marked read.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "author": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    }
+  }
+}

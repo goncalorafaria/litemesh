@@ -1,0 +1,17 @@
+input_path = "/weka/example/records/tmax-v1.1-prepared-20261110/generation-input.jsonl"
+output_dir = "runs/tmax-centralized"
+viewer_dir = "runs/tmax-centralized/rltracer"
+podman_registry = "head+sqlite:///weka/example/registries/podman.sqlite3"
+terminal_execution = "native_streaming"
+terminal_wait_mode = "message"
+agents = 4
+max_rows = 500
+concurrency = 8
+context_tokens = 131072
+output_tokens = 65536
+organization_seed = 42
+temperature = 1.0
+test_timeout = 60
+timeout_seconds = 7200
+model = "served-model"
+model_url = "http://127.0.0.1:8000/v1"

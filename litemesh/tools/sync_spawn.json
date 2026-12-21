@@ -1,0 +1,19 @@
+{
+  "type": "function",
+  "function": {
+    "name": "spawn",
+    "description": "Delegate instructions to a new subagent in the shared environment. Wait until it explicitly submits its report or fails. It sees only its general subagent prompt and these instructions.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "instructions": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "instructions"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

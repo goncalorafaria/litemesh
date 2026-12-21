@@ -1,0 +1,46 @@
+site_name: LiteMesh
+site_description: Multi-agent harnesses for inference, evaluation and training
+site_url: https://goncalorafaria.github.io/litemesh/
+repo_url: https://github.com/goncalorafaria/litemesh
+repo_name: goncalorafaria/litemesh
+edit_uri: edit/main/docs/
+theme:
+  name: material
+  icon:
+    logo: material/graph-outline
+  palette:
+    - scheme: default
+      primary: teal
+      accent: deep purple
+      toggle:
+        icon: material/weather-night
+        name: Dark mode
+    - scheme: slate
+      primary: teal
+      accent: teal
+      toggle:
+        icon: material/weather-sunny
+        name: Light mode
+  features:
+    - navigation.sections
+    - navigation.footer
+    - content.code.copy
+    - search.highlight
+nav:
+  - Overview: README.md
+  - First mesh: first-mesh.md
+  - Rollout lifecycle: rollouts.md
+  - Events and waits: events.md
+  - Writing plugins: plugins.md
+  - Running on Beaker: https://github.com/goncalorafaria/litemesh#run-on-beaker
+plugins:
+  - search
+markdown_extensions:
+  - tables
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format

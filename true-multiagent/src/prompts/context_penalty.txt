@@ -1,0 +1,1 @@
+ Exhausting your context incurs a {penalty:g} reward penalty, whether or not the team succeeds. Keep observations and messages concise and finish before the context fills.

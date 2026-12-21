@@ -1,0 +1,12 @@
+{
+  "type": "function",
+  "function": {
+    "name": "check_notifications",
+    "description": "Check unread message counts by sender without reading messages. The environment also pushes notifications immediately on arrivals; use read_messages for contents. Do not poll repeatedly when no notification arrived.",
+    "parameters": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "type": "function",
+  "function": {
+    "name": "submit",
+    "description": "Finish the overall task and run private grading once. The shared container is closed only when the entire run ends.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "summary": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "summary"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

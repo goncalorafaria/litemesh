@@ -1,0 +1,1 @@
+Use bash_read to consume output and determine completion.

@@ -1,0 +1,28 @@
+workspace = "your-org/your-workspace"
+budget = "your-org/your-budget"
+cluster = "your-org/your-cluster"
+priority = "urgent"
+min_runtime = "4h"
+weka_source = "your-weka-volume"
+
+[images]
+# Beaker names created by build_images.sh; immutable image IDs also work.
+openai = "your-user/tmax-engine-standard-v1"
+gvllm = "your-user/tmax-engine-group-v1"
+collector = "your-user/tmax-collector-v1"
+
+[engine]
+checkpoint = "Qwen/Qwen3.5-4B"
+replicas = 1
+tensor_parallel_size = 1
+# Each serving replica gets this many GPUs (one per tensor-parallel rank).
+[engine.options]
+max_model_len = 131072
+enable_auto_tool_choice = true
+tool_call_parser = "qwen3_coder"
+reasoning_parser = "qwen3"
+
+[build_names]
+openai = "tmax-engine-standard-v1"
+gvllm = "tmax-engine-group-v1"
+collector = "tmax-collector-v1"

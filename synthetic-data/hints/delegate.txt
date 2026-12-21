@@ -1,0 +1,1 @@
+Explain your plan before spawning workers. Give each worker a distinct deliverable, the context it needs, and the files it owns. Ask workers to message you when a finding affects another assignment. Integrate their results and verify the finished task.

@@ -1,0 +1,14 @@
+Check incremental terminal output in the team's shared container.
+
+The leader should launch this command with bash_start and timeout=45:
+
+mkdir -p /tmp/tmax-streaming-check; for i in 1 2 3 4 5 6; do printf '%s\n' "$i" > /tmp/tmax-streaming-check/"$i"; printf 'file %s written\n' "$i"; sleep 5; done
+
+Use bash_read to observe at least one output chunk while done is false, then
+continue reading until done is true and has_more is false. Record the command
+ID, intermediate outputs, and final exit code. Report the evidence to teammates.
+Do not start another native command while this command is running.
+
+After completion, inspect the six files and verify their contents. Report
+whether you actually observed intermediate output, rather than inferring it
+from the final files. This is the entire test task.

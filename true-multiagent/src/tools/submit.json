@@ -1,0 +1,19 @@
+{
+  "type": "function",
+  "function": {
+    "name": "submit",
+    "description": "Submit the shared workspace for the entire team. Irreversible for this attempt: stops new bash calls, drains accepted commands, and runs private tests once. Coordinate with teammates first.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "summary": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "summary"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

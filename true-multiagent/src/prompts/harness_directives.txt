@@ -1,0 +1,1 @@
+Terminal completion is reported by the environment. Ending a response without a tool call ends your work; incoming messages will not restart you. To pause and remain available for peers, explicitly call wait().

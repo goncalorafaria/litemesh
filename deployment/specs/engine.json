@@ -1,0 +1,49 @@
+{
+  "version": "v2",
+  "budget": "your-org/your-budget",
+  "tasks": [
+    {
+      "name": "engine",
+      "constraints": {
+        "cluster": [
+          "your-org/your-cluster"
+        ]
+      },
+      "context": {
+        "priority": "urgent",
+        "minRuntime": "4h",
+        "autoResume": true
+      },
+      "hostNetworking": true,
+      "datasets": [
+        {
+          "mountPath": "/weka",
+          "source": {
+            "weka": "your-weka-volume"
+          }
+        }
+      ],
+      "result": {
+        "path": "/tmp/beaker-result"
+      },
+      "image": {
+        "beaker": "YOUR_ENGINE_IMAGE"
+      },
+      "replicas": 1,
+      "resources": {
+        "gpuCount": 1
+      },
+      "command": [
+        "/opt/registry/bin/python",
+        "/opt/tmax/serve.py",
+        "start",
+        "--backend=openai",
+        "--registry=head+sqlite://RUN_DIR/fleet/head.sqlite3",
+        "--alias=served-model",
+        "--checkpoint=Qwen/Qwen3.5-4B",
+        "--tp=1",
+        "--options={\"max_model_len\": 131072, \"enable_auto_tool_choice\": true, \"tool_call_parser\": \"qwen3_coder\", \"reasoning_parser\": \"qwen3\"}"
+      ]
+    }
+  ]
+}

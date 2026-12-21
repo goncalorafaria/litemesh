@@ -1,0 +1,19 @@
+{
+  "type": "function",
+  "function": {
+    "name": "search",
+    "description": "Search for candidate sources.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

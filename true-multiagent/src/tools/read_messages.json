@@ -1,0 +1,11 @@
+{
+  "type": "function",
+  "function": {
+    "name": "read_messages",
+    "description": "Read explicitly received unread peer messages.",
+    "parameters": {
+      "type": "object",
+      "properties": {}
+    }
+  }
+}

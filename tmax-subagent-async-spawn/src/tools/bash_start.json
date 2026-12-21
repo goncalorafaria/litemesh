@@ -1,0 +1,24 @@
+{
+  "type": "function",
+  "function": {
+    "name": "bash_start",
+    "description": "Start a shell command without waiting for it to finish. Returns a command_id for bash_read. Commands share the same container. If all command slots are busy, wait for one to finish.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "command": {
+          "type": "string"
+        },
+        "timeout": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 60
+        }
+      },
+      "required": [
+        "command"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

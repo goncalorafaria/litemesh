@@ -1,0 +1,1 @@
+Yielding until a peer message, experiment completion, or the end of the work phase.

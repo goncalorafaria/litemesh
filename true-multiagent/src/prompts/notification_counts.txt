@@ -1,0 +1,1 @@
+Counts only; use read_messages for contents. Checking does not mark messages as read.

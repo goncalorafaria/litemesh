@@ -1,0 +1,184 @@
+{
+  "version": "v2",
+  "budget": "your-org/your-budget",
+  "tasks": [
+    {
+      "name": "redis",
+      "image": {
+        "beaker": "your-user/redis"
+      },
+      "command": [
+        "bash",
+        "-lc",
+        "if [[ -n \"${VIRTUAL_ENV:-}\" && -x \"${VIRTUAL_ENV}/bin/python3\" ]]; then export PATH=\"${VIRTUAL_ENV}/bin:${PATH}\"; fi; set -euo pipefail; LR_PREFERRED_PORT=$((29088 + ${BEAKER_REPLICA_RANK:-0})); export LR_PREFERRED_PORT; exec python3 -m literegistry.coop.ports run  --assignment \"PORT=${LR_PREFERRED_PORT}\" --identity \"RUN_DIR:redis:${BEAKER_REPLICA_RANK:-0}\" --host-id \"${BEAKER_NODE_HOSTNAME:-unknown-node}\" --lock_dir=/tmp/literegistry-port-locks --command-json='[\"bash\",\"-lc\",\"if [[ -n \\\"${VIRTUAL_ENV:-}\\\" && -x \\\"${VIRTUAL_ENV}/bin/python3\\\" ]]; then export PATH=\\\"${VIRTUAL_ENV}/bin:${PATH}\\\"; fi; REDIS_ADVERTISE_HOST=\\\"${BEAKER_NODE_HOSTNAME:-$(hostname -f)}\\\"; export REDIS_ADVERTISE_HOST; exec literegistry redis --runtime=local --foreground=True --port=\\\"$PORT\\\" --advertise_host=\\\"$REDIS_ADVERTISE_HOST\\\" --head_registry=sqlite://RUN_DIR/fleet/head.sqlite3 --data_dir=RUN_DIR/fleet/redis-data --persistence=True\"]'"
+      ],
+      "hostNetworking": true,
+      "propagateFailure": false,
+      "propagatePreemption": false,
+      "datasets": [
+        {
+          "mountPath": "/weka",
+          "source": {
+            "weka": "your-weka-volume"
+          }
+        }
+      ],
+      "result": {
+        "path": "/tmp/result"
+      },
+      "context": {
+        "priority": "normal",
+        "minRuntime": "0h",
+        "autoResume": true
+      },
+      "constraints": {
+        "cluster": [
+          "your-org/your-cluster"
+        ]
+      },
+      "envVars": [
+        {
+          "name": "PYTHONPATH",
+          "value": "/weka/example/literegistry"
+        }
+      ]
+    },
+    {
+      "name": "docker-mirror",
+      "image": {
+        "beaker": "your-user/docker-mirror"
+      },
+      "command": [
+        "bash",
+        "-lc",
+        "if [[ -n \"${VIRTUAL_ENV:-}\" && -x \"${VIRTUAL_ENV}/bin/python3\" ]]; then export PATH=\"${VIRTUAL_ENV}/bin:${PATH}\"; fi; set -euo pipefail; REGISTRY=head+sqlite://RUN_DIR/fleet/head.sqlite3; export REGISTRY; LR_PREFERRED_PORT=$((28960 + ${BEAKER_REPLICA_RANK:-0})); export LR_PREFERRED_PORT; exec python3 -m literegistry.coop.ports run  --assignment \"PORT=${LR_PREFERRED_PORT}\" --identity \"RUN_DIR:docker-mirror:${BEAKER_REPLICA_RANK:-0}\" --host-id \"${BEAKER_NODE_HOSTNAME:-unknown-node}\" --lock_dir=/tmp/literegistry-port-locks --command-json='[\"bash\",\"-lc\",\"if [[ -n \\\"${VIRTUAL_ENV:-}\\\" && -x \\\"${VIRTUAL_ENV}/bin/python3\\\" ]]; then export PATH=\\\"${VIRTUAL_ENV}/bin:${PATH}\\\"; fi; GLOBAL_RANK=$((0 + ${BEAKER_REPLICA_RANK:-0})); ADVERTISE_HOST=\\\"${BEAKER_NODE_HOSTNAME:-$(hostname -f)}\\\"; INSTANCE_ID=\\\"docker-mirror-${GLOBAL_RANK}\\\"; CACHE_ROOT=/var/lib/registry/mirror-${GLOBAL_RANK}; export ADVERTISE_HOST INSTANCE_ID CACHE_ROOT; exec python -m literegistry.services.docker_mirror_server --registry=\\\"$REGISTRY\\\" --host=0.0.0.0 --port=\\\"$PORT\\\" --advertise_host=\\\"$ADVERTISE_HOST\\\" --advertise_port=\\\"$PORT\\\" --instance_id=\\\"$INSTANCE_ID\\\" --storage_root=\\\"$CACHE_ROOT\\\" --allow_non_loopback=True\"]'"
+      ],
+      "hostNetworking": true,
+      "propagateFailure": false,
+      "propagatePreemption": false,
+      "datasets": [
+        {
+          "mountPath": "/weka",
+          "source": {
+            "weka": "your-weka-volume"
+          }
+        }
+      ],
+      "result": {
+        "path": "/tmp/result"
+      },
+      "context": {
+        "priority": "normal",
+        "minRuntime": "0h",
+        "autoResume": true
+      },
+      "constraints": {
+        "cluster": [
+          "your-org/your-cluster"
+        ]
+      },
+      "replicas": 2,
+      "envVars": [
+        {
+          "name": "PYTHONPATH",
+          "value": "/weka/example/literegistry"
+        }
+      ]
+    },
+    {
+      "name": "gateway",
+      "image": {
+        "beaker": "your-user/gateway"
+      },
+      "command": [
+        "bash",
+        "-lc",
+        "if [[ -n \"${VIRTUAL_ENV:-}\" && -x \"${VIRTUAL_ENV}/bin/python3\" ]]; then export PATH=\"${VIRTUAL_ENV}/bin:${PATH}\"; fi; set -euo pipefail; REGISTRY=head+sqlite://RUN_DIR/fleet/head.sqlite3; export REGISTRY; LR_PREFERRED_PORT=$((28832 + ${BEAKER_REPLICA_RANK:-0})); export LR_PREFERRED_PORT; exec python3 -m literegistry.coop.ports run  --assignment \"PORT=${LR_PREFERRED_PORT}\" --identity \"RUN_DIR:gateway:${BEAKER_REPLICA_RANK:-0}\" --host-id \"${BEAKER_NODE_HOSTNAME:-unknown-node}\" --lock_dir=/tmp/literegistry-port-locks --command-json='[\"bash\",\"-lc\",\"if [[ -n \\\"${VIRTUAL_ENV:-}\\\" && -x \\\"${VIRTUAL_ENV}/bin/python3\\\" ]]; then export PATH=\\\"${VIRTUAL_ENV}/bin:${PATH}\\\"; fi; GATEWAY_ADVERTISE_HOST=\\\"${BEAKER_NODE_HOSTNAME:-$(hostname -f)}\\\"; GATEWAY_URL=\\\"http://${GATEWAY_ADVERTISE_HOST}:${PORT}\\\"; export GATEWAY_URL; exec python3 -m literegistry.coop.endpoints run --root=sqlite://RUN_DIR/fleet/head.sqlite3 --name=gateway --uri=\\\"${GATEWAY_URL}\\\" --healthcheck=http --command-json='\"'\"'[\\\"bash\\\",\\\"-lc\\\",\\\"if [[ -n \\\\\\\"${VIRTUAL_ENV:-}\\\\\\\" && -x \\\\\\\"${VIRTUAL_ENV}/bin/python3\\\\\\\" ]]; then export PATH=\\\\\\\"${VIRTUAL_ENV}/bin:${PATH}\\\\\\\"; fi; exec python -m literegistry.gateway --registry=\\\\\\\"$REGISTRY\\\\\\\" --port=\\\\\\\"$PORT\\\\\\\" --advertise_host=\\\\\\\"$GATEWAY_ADVERTISE_HOST\\\\\\\" --workers=8 --affinity_ttl_seconds=7200 --docker_mirror_affinity_ttl_seconds=604800 --registry_cache_ttl_seconds=5 --timeout=840 --docker_mirror_soft_affinity=True\\\"]'\"'\"'\"]'"
+      ],
+      "hostNetworking": true,
+      "propagateFailure": false,
+      "propagatePreemption": false,
+      "datasets": [
+        {
+          "mountPath": "/weka",
+          "source": {
+            "weka": "your-weka-volume"
+          }
+        }
+      ],
+      "result": {
+        "path": "/tmp/result"
+      },
+      "context": {
+        "priority": "normal",
+        "minRuntime": "0h",
+        "autoResume": true
+      },
+      "constraints": {
+        "cluster": [
+          "your-org/your-cluster"
+        ]
+      },
+      "envVars": [
+        {
+          "name": "PYTHONPATH",
+          "value": "/weka/example/literegistry"
+        }
+      ]
+    },
+    {
+      "name": "podman",
+      "image": {
+        "beaker": "your-user/podman"
+      },
+      "command": [
+        "bash",
+        "-lc",
+        "if [[ -n \"${VIRTUAL_ENV:-}\" && -x \"${VIRTUAL_ENV}/bin/python3\" ]]; then export PATH=\"${VIRTUAL_ENV}/bin:${PATH}\"; fi; set -euo pipefail; REGISTRY=head+sqlite://RUN_DIR/fleet/head.sqlite3; export REGISTRY; LR_PREFERRED_PORT=$((28704 + ${BEAKER_REPLICA_RANK:-0})); export LR_PREFERRED_PORT; exec python3 -m literegistry.coop.ports run  --assignment \"PORT=${LR_PREFERRED_PORT}\" --identity \"RUN_DIR:podman:${BEAKER_REPLICA_RANK:-0}\" --host-id \"${BEAKER_NODE_HOSTNAME:-unknown-node}\" --lock_dir=/tmp/literegistry-port-locks --command-json='[\"bash\",\"-lc\",\"if [[ -n \\\"${VIRTUAL_ENV:-}\\\" && -x \\\"${VIRTUAL_ENV}/bin/python3\\\" ]]; then export PATH=\\\"${VIRTUAL_ENV}/bin:${PATH}\\\"; fi; PODMAN_REGISTRY_MIRROR=\\\"$(python3 -m literegistry.coop.endpoints wait --root=sqlite://RUN_DIR/fleet/head.sqlite3 --name=gateway --healthcheck=http --timeout=600)\\\"; export PODMAN_REGISTRY_MIRROR; GLOBAL_RANK=$((0 + ${BEAKER_REPLICA_RANK:-0})); ADVERTISE_HOST=\\\"${BEAKER_NODE_HOSTNAME:-$(hostname -f)}\\\"; INSTANCE_ID=podman-\\\"${GLOBAL_RANK}\\\"; export ADVERTISE_HOST INSTANCE_ID; mkdir -p \\\"${XDG_RUNTIME_DIR:?}\\\"; chmod 700 \\\"$XDG_RUNTIME_DIR\\\"; exec literegistry podman --host=0.0.0.0 --port=\\\"$PORT\\\" --advertise_host=\\\"$ADVERTISE_HOST\\\" --advertise_port=\\\"$PORT\\\" --registry=\\\"$REGISTRY\\\" --image=docker.io/library/ubuntu:24.04 --network=none --instance_id=\\\"$INSTANCE_ID\\\" --storage_driver=vfs --janitor_interval=300 --max_sessions=8 --resource_watchdog_interval=5 --session_memory=16g --session_pids_limit=2048 --session_idle_timeout=7200 --image_prune_until=24h --registry_mirror=\\\"$PODMAN_REGISTRY_MIRROR\\\" --allow_non_loopback=True\"]'"
+      ],
+      "hostNetworking": true,
+      "propagateFailure": false,
+      "propagatePreemption": false,
+      "datasets": [
+        {
+          "mountPath": "/weka",
+          "source": {
+            "weka": "your-weka-volume"
+          }
+        }
+      ],
+      "result": {
+        "path": "/tmp/result"
+      },
+      "context": {
+        "priority": "normal",
+        "minRuntime": "0h",
+        "autoResume": true
+      },
+      "constraints": {
+        "cluster": [
+          "your-org/your-cluster"
+        ]
+      },
+      "replicas": 32,
+      "envVars": [
+        {
+          "name": "BEAKER_ALLOW_SUBCONTAINERS",
+          "value": "1"
+        },
+        {
+          "name": "BEAKER_SKIP_DOCKER_SOCKET",
+          "value": "1"
+        },
+        {
+          "name": "PYTHONPATH",
+          "value": "/weka/example/literegistry"
+        },
+        {
+          "name": "PODMAN_SERVICE_NAME",
+          "value": "podman-native4"
+        }
+      ]
+    }
+  ]
+}

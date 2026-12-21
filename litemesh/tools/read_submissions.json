@@ -1,0 +1,13 @@
+{
+  "type": "function",
+  "function": {
+    "name": "read_submissions",
+    "description": "Read unread completion reports from your children.",
+    "parameters": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    }
+  }
+}

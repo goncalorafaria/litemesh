@@ -1,0 +1,14 @@
+description = "tblite streaming spawn evaluation."
+head = "head+sqlite:///weka/example/registries/tmax-synthetic.sqlite3"
+model = "served-model"
+input_path = "/weka/example/tblite/tasks.jsonl"
+rollouts_per_task = 5
+concurrency = 256
+hint_files = []
+inference_backend = "gvllm"
+terminal_mode = "streaming"
+max_agents = 33
+max_depth = 1
+max_output_tokens_per_agent = 65536
+max_turns_per_agent = 256
+timeout_seconds = 14400

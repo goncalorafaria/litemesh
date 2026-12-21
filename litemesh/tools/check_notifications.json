@@ -1,0 +1,12 @@
+{
+  "type": "function",
+  "function": {
+    "name": "check_notifications",
+    "description": "Inspect watched events and acknowledge transient notices. Queued items remain pending until read with their tool.",
+    "parameters": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    }
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "type": "function",
+  "function": {
+    "name": "wait",
+    "description": "Wait for any selected event or timeout. Omit events for any inbox or watched event. A wait does not consume content.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "timeout_seconds": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 300,
+          "default": 60
+        },
+        "events": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        },
+        "resource_id": {
+          "type": "string"
+        },
+        "sender": {
+          "type": "string"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    }
+  }
+}

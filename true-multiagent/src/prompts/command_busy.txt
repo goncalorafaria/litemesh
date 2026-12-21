@@ -1,0 +1,1 @@
+All command slots are busy. Retry after a running command finishes.

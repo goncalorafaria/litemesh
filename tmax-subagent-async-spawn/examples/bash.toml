@@ -1,0 +1,12 @@
+input_path = "/weka/example/tblite/tasks.jsonl"
+task_id = "task_000014_0d75cfe4"
+output_path = "/weka/example/records/tmax-async-spawn-bash/tblite-example.json"
+model = "served-model"
+podman_registry = "head+sqlite:///weka/example/registries/podman.sqlite3"
+max_output_tokens_per_agent = 65536
+max_turns_per_agent = 256
+max_agents = 33
+max_depth = 1
+timeout_seconds = 14400
+terminal_mode = "bash"
+model_url = "http://127.0.0.1:8000/v1"

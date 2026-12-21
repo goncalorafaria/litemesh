@@ -1,0 +1,23 @@
+{
+  "type": "function",
+  "function": {
+    "name": "message",
+    "description": "Send text privately to an agent ID or use to=\"all\" for every other live teammate.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "to": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "to",
+        "text"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "type": "function",
+  "function": {
+    "name": "publish_evidence",
+    "description": "Publish a claim and an exact quote from a page already fetched by this team. Quote presence is checked; claim truth is not.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "url": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "quote": {
+          "type": "string",
+          "pattern": "\\S",
+          "maxLength": 4000
+        },
+        "claim": {
+          "type": "string",
+          "pattern": "\\S",
+          "maxLength": 2000
+        }
+      },
+      "required": [
+        "url",
+        "quote",
+        "claim"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

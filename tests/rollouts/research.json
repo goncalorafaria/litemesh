@@ -1,0 +1,286 @@
+[
+  {
+    "call": 0,
+    "agent": "agent_19",
+    "tool": "search",
+    "args": {
+      "query": "launch date"
+    }
+  },
+  {
+    "reply": 0,
+    "agent": "agent_19",
+    "result": {
+      "results": [
+        {
+          "title": "Launch",
+          "url": "https://example.test",
+          "snippet": ""
+        }
+      ],
+      "unread_by_sender": {}
+    }
+  },
+  {
+    "call": 2,
+    "agent": "agent_27",
+    "tool": "webterminal",
+    "args": {
+      "command": "browse https://example.test"
+    }
+  },
+  {
+    "reply": 2,
+    "agent": "agent_27",
+    "result": {
+      "stdout": "Launch date: 12 June.",
+      "success": true,
+      "unread_by_sender": {}
+    }
+  },
+  {
+    "call": 4,
+    "agent": "agent_64",
+    "tool": "wait",
+    "args": {
+      "events": [
+        "evidence_published"
+      ],
+      "sender": "agent_33"
+    }
+  },
+  {
+    "call": 5,
+    "agent": "agent_33",
+    "tool": "publish_evidence",
+    "args": {
+      "url": "https://example.test",
+      "claim": "June launch",
+      "quote": "12 June"
+    }
+  },
+  {
+    "reply": 5,
+    "agent": "agent_33",
+    "result": {
+      "success": true,
+      "id": "evidence_1",
+      "unread_by_sender": {},
+      "notifications": [
+        {
+          "event": "evidence_published",
+          "from": "agent_33",
+          "resource_id": "evidence_1"
+        }
+      ]
+    }
+  },
+  {
+    "reply": 4,
+    "agent": "agent_64",
+    "result": {
+      "reason": "evidence_published",
+      "resource_id": "evidence_1",
+      "unread_by_sender": {},
+      "notifications": [
+        {
+          "event": "evidence_published",
+          "from": "agent_33",
+          "resource_id": "evidence_1"
+        }
+      ]
+    }
+  },
+  {
+    "call": 8,
+    "agent": "agent_64",
+    "tool": "evidence_library",
+    "args": {}
+  },
+  {
+    "reply": 8,
+    "agent": "agent_64",
+    "result": {
+      "evidence": [
+        {
+          "id": "evidence_1",
+          "author": "agent_33",
+          "url": "https://example.test",
+          "quote": "12 June",
+          "claim": "June launch",
+          "source_sha256": "4993bf33f96578cccca0b4915d6981cdcfda18ed21b79bf5595e84f27185b4f8",
+          "quote_verified": true,
+          "claim_verified": false
+        }
+      ],
+      "unread_by_sender": {}
+    }
+  },
+  {
+    "call": 10,
+    "agent": "agent_19",
+    "tool": "submit",
+    "args": {
+      "answer": "12 June (private draft)"
+    }
+  },
+  {
+    "reply": 10,
+    "agent": "agent_19",
+    "result": {
+      "accepted": true,
+      "evaluation": "pending",
+      "message": "Answer saved; correctness has not been checked.",
+      "unread_by_sender": {},
+      "notifications": [
+        {
+          "event": "evidence_published",
+          "from": "agent_33",
+          "resource_id": "evidence_1"
+        }
+      ]
+    }
+  },
+  {
+    "call": 12,
+    "agent": "agent_64",
+    "tool": "wait",
+    "args": {
+      "events": [
+        "peer_submitted"
+      ],
+      "sender": "agent_19"
+    }
+  },
+  {
+    "reply": 12,
+    "agent": "agent_64",
+    "result": {
+      "reason": "peer_submitted",
+      "resource_id": "agent_19",
+      "unread_by_sender": {},
+      "notifications": [
+        {
+          "event": "peer_submitted",
+          "from": "agent_19",
+          "resource_id": "agent_19"
+        }
+      ]
+    }
+  },
+  {
+    "call": 14,
+    "agent": "agent_64",
+    "tool": "check_notifications",
+    "args": {}
+  },
+  {
+    "reply": 14,
+    "agent": "agent_64",
+    "result": {
+      "unread_by_sender": {},
+      "notifications": [
+        {
+          "event": "peer_submitted",
+          "from": "agent_19",
+          "resource_id": "agent_19"
+        }
+      ]
+    }
+  },
+  {
+    "call": 16,
+    "agent": "agent_27",
+    "tool": "submit",
+    "args": {
+      "answer": "12 June"
+    }
+  },
+  {
+    "reply": 16,
+    "agent": "agent_27",
+    "result": {
+      "accepted": true,
+      "evaluation": "pending",
+      "message": "Answer saved; correctness has not been checked.",
+      "unread_by_sender": {},
+      "notifications": [
+        {
+          "event": "evidence_published",
+          "from": "agent_33",
+          "resource_id": "evidence_1"
+        },
+        {
+          "event": "peer_submitted",
+          "from": "agent_19",
+          "resource_id": "agent_19"
+        }
+      ]
+    }
+  },
+  {
+    "call": 18,
+    "agent": "agent_33",
+    "tool": "submit",
+    "args": {
+      "answer": "12 June"
+    }
+  },
+  {
+    "reply": 18,
+    "agent": "agent_33",
+    "result": {
+      "accepted": true,
+      "evaluation": "pending",
+      "message": "Answer saved; correctness has not been checked.",
+      "unread_by_sender": {},
+      "notifications": [
+        {
+          "event": "evidence_published",
+          "from": "agent_33",
+          "resource_id": "evidence_1"
+        },
+        {
+          "event": "peer_submitted",
+          "from": "agent_19",
+          "resource_id": "agent_19"
+        },
+        {
+          "event": "peer_submitted",
+          "from": "agent_27",
+          "resource_id": "agent_27"
+        }
+      ]
+    }
+  },
+  {
+    "call": 20,
+    "agent": "agent_64",
+    "tool": "submit",
+    "args": {
+      "answer": "12 June"
+    }
+  },
+  {
+    "reply": 20,
+    "agent": "agent_64",
+    "result": {
+      "accepted": true,
+      "evaluation": "pending",
+      "message": "Answer saved; correctness has not been checked.",
+      "unread_by_sender": {},
+      "notifications": [
+        {
+          "event": "peer_submitted",
+          "from": "agent_27",
+          "resource_id": "agent_27"
+        },
+        {
+          "event": "peer_submitted",
+          "from": "agent_33",
+          "resource_id": "agent_33"
+        }
+      ]
+    }
+  }
+]

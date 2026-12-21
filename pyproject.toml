@@ -1,0 +1,47 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "litemesh"
+version = "0.1.0"
+description = "Multi-agent research and TMax terminal harnesses for Verifiers"
+readme = "PYPI.md"
+requires-python = ">=3.12,<3.13"
+dependencies = ["fire>=0.7", "tokenizers>=0.20",
+  "verifiers==0.3.2.dev136",
+  "literegistry>=1.0.57",
+  "literegistry-podman-client>=0.1.8,<0.2",
+  "literegistry-tool-client>=0.1.2,<0.2",
+  "aiohttp>=3.9,<4", "httpx", "openai>=2,<3", "pydantic>=2,<3", "jsonschema>=4.18,<5",
+]
+
+[project.urls]
+Homepage = "https://goncalorafaria.github.io/litemesh/"
+Documentation = "https://goncalorafaria.github.io/litemesh/"
+Source = "https://github.com/goncalorafaria/litemesh"
+Issues = "https://github.com/goncalorafaria/litemesh/issues"
+
+[project.optional-dependencies]
+beaker = ["literegistry-podman-beaker==0.2.20"]
+dev = ["pytest>=8", "ruff"]
+primebeaker = ["primebeaker>=0.4.0"]
+
+[project.scripts]
+tmax-async-spawn = "tmax_async_spawn.basic_inference_demo:cli"
+tmax-sync = "tmax_async_spawn.sync:cli"
+tmax-infer = "tmax_subagent_async.basic_inference_demo:cli"
+
+[tool.setuptools]
+packages = ["litemesh", "litemesh.coop", "litemesh.io", "litemesh.storage", "litemesh.libraries", "litemesh.misc", "agent_search", "agent_terminal", "tmax_subagent_async", "tmax_subagent_async.environments", "tmax_async_spawn"]
+package-dir = {tmax_subagent_async = "true-multiagent/src", tmax_async_spawn = "tmax-subagent-async-spawn/src"}
+
+[tool.setuptools.package-data]
+litemesh = ["tools/*.json"]
+"agent_search" = ["prompts/*.txt"]
+agent_terminal = ["prompts/*.txt"]
+tmax_async_spawn = ["tools/*.json", "prompts/*.txt"]
+tmax_subagent_async = ["prompts/*.txt", "prompts/organizations/*.txt", "tools/*.json", "organization-strategies.jsonl"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

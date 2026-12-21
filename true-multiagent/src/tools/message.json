@@ -1,0 +1,23 @@
+{
+  "type": "function",
+  "function": {
+    "name": "message",
+    "description": "Send plans, questions, tentative ideas, dead ends, or checked results to one available teammate or all available teammates. Label uncertainty and verification status. Delivery is immediate. Sending does not read incoming messages or wait for replies; use read_messages when notified.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "to": {
+          "type": "string",
+          "description": "A currently available partner's name, or all."
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "to",
+        "text"
+      ]
+    }
+  }
+}

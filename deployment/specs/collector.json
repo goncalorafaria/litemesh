@@ -1,0 +1,43 @@
+{
+  "version": "v2",
+  "budget": "your-org/your-budget",
+  "tasks": [
+    {
+      "name": "collector",
+      "constraints": {
+        "cluster": [
+          "your-org/your-cluster"
+        ]
+      },
+      "context": {
+        "priority": "urgent",
+        "minRuntime": "4h",
+        "autoResume": true
+      },
+      "hostNetworking": true,
+      "datasets": [
+        {
+          "mountPath": "/weka",
+          "source": {
+            "weka": "your-weka-volume"
+          }
+        }
+      ],
+      "result": {
+        "path": "/tmp/beaker-result"
+      },
+      "image": {
+        "beaker": "YOUR_COLLECTOR_IMAGE"
+      },
+      "command": [
+        "python",
+        "/opt/tmax/synthetic-data/collect.py",
+        "--config",
+        "RUN_DIR/run.toml",
+        "--output",
+        "RUN_DIR/results",
+        "--run"
+      ]
+    }
+  ]
+}

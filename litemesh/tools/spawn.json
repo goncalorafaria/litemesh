@@ -1,0 +1,19 @@
+{
+  "type": "function",
+  "function": {
+    "name": "spawn",
+    "description": "Start a worker with these instructions. Returns its agent ID immediately.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "instructions": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "instructions"
+      ],
+      "additionalProperties": false
+    }
+  }
+}
