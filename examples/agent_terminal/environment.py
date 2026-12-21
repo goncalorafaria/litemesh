@@ -5,11 +5,12 @@ from typing import Literal
 import verifiers.v1 as vf
 from pydantic import Field, model_validator
 from tmax_async_spawn.environment import TerminalConfig
+from tmax_async_spawn.terminal import PodmanFleet
 
 from litemesh import MemoryStore
 from litemesh.misc.sandbox import SandboxLifecycle
 
-from .mesh import TerminalMesh
+from .mesh import TerminalMesh, peer_prompt
 
 
 class TerminalEnvConfig(TerminalConfig):
@@ -34,16 +35,19 @@ class TerminalEnvConfig(TerminalConfig):
 
 
 class TerminalEnv(SandboxLifecycle, vf.Env[TerminalEnvConfig]):
+    sandbox_type = PodmanFleet
     mesh_type = TerminalMesh
     trace_key = "peer"
 
-    async def record_result(self, task, episode, result, group_id):
+    def __init__(self, config, *, store_factory=MemoryStore):
+        super().__init__(config, store_factory=store_factory)
+        self.prompts = peer_prompt()
+
+    async def record_result(self, task, mesh, result, group_id):
         # Fixed peers must all leave their turns before private verification.
         if result["submitted_by"] is not None:
-            await episode.terminal.submit(
-                episode.agents[result["submitted_by"]].summary
-            )
-        await super().record_result(task, episode, result, group_id)
+            await mesh.terminal.submit(mesh.agents[result["submitted_by"]].summary)
+        await super().record_result(task, mesh, result, group_id)
 
 
 def load_environment(

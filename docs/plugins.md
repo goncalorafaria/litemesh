@@ -26,7 +26,7 @@ class Notes(Plugin):
         return {"saved": True}
 ```
 
-The [decorator](https://github.com/goncalorafaria/litemesh/blob/main/litemesh/plugin.py) registers the method name. The dispatcher supplies the real caller. The handler argument named `mesh` receives the live `MeshEpisode`. Use `(self, agent, ...)` when the handler only needs identity, or `(self, mesh, agent, ...)` when it interacts with the mesh. Only model-supplied parameters belong in the JSON file.
+The [decorator](https://github.com/goncalorafaria/litemesh/blob/main/litemesh/plugin.py) registers the method name. The dispatcher supplies the real caller. The handler argument named `mesh` receives the live `Mesh`. Use `(self, agent, ...)` when the handler only needs identity, or `(self, mesh, agent, ...)` when it interacts with the mesh. Only model-supplied parameters belong in the JSON file.
 
 ## 2. Describe the call
 
@@ -64,7 +64,7 @@ Save this as `demo.py` and run `python demo.py` from that directory with the pro
 ```python
 import asyncio
 
-from litemesh import MemoryStore, MeshEpisode, Role
+from litemesh import MemoryStore, Mesh, Role
 from notes import Notes
 from tmax_subagent_async.run_config import read_config
 
@@ -75,12 +75,12 @@ async def main():
     notes = Notes(store)
     author = Role(starting_messages=[], tools=[notes])
     reader = Role(starting_messages=[], watchers=notes.watchers())
-    async with MeshEpisode(notes, store=store, tool_schemas=config["tools"]) as episode:
-        await episode.add_agent(author.create("alice"))
-        await episode.add_agent(reader.create("bob"))
-        result = await episode.dispatch("alice", "save_note", {"text": "Tests passed"})
+    async with Mesh(notes, store=store, tool_schemas=config["tools"]) as mesh:
+        await mesh.add_agent(author.create("alice"))
+        await mesh.add_agent(reader.create("bob"))
+        result = await mesh.dispatch("alice", "save_note", {"text": "Tests passed"})
         assert result["saved"]
-        event = await episode.dispatch("bob", "wait", {"events": ["note_saved"]})
+        event = await mesh.dispatch("bob", "wait", {"events": ["note_saved"]})
         assert event["resource_id"] == "alice"
         print(await notes.records.get("alice"))
 

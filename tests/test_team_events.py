@@ -7,7 +7,7 @@ from tmax_async_spawn.commands import Commands
 from litemesh import (
     MemoryCollection,
     MemoryStore,
-    MeshEpisode,
+    Mesh,
     Messaging,
     Port,
     Submissions,
@@ -20,7 +20,7 @@ from litemesh.misc.search import Search, WebTerminal
 class TeamTests(IsolatedAsyncioTestCase):
     async def test_private_and_forum_delivery(self):
         storage = MemoryStore()
-        team = MeshEpisode(
+        team = Mesh(
             plugins=[Messaging(storage), Submissions(storage, recipient="parent")],
             store=storage,
         )
@@ -42,7 +42,7 @@ class TeamTests(IsolatedAsyncioTestCase):
 
     async def test_private_answer_only_announces_sender(self):
         submissions = Submissions(MemoryStore())
-        team = MeshEpisode(plugins=[submissions])
+        team = Mesh(plugins=[submissions])
         self.addAsyncCleanup(team.close)
         await team.join("a")
         await team.join("b")
@@ -60,7 +60,7 @@ class TeamTests(IsolatedAsyncioTestCase):
 
     async def test_only_parent_reads_failed_worker_report(self):
         storage = MemoryStore()
-        team = MeshEpisode(
+        team = Mesh(
             plugins=[Messaging(storage), Submissions(storage, recipient="parent")],
             store=storage,
         )
@@ -80,7 +80,7 @@ class TeamTests(IsolatedAsyncioTestCase):
     async def test_evidence_wakes_only_subscribers(self):
         storage = MemoryStore()
         storage.collection("web_assets")["url"] = "proof"
-        team = MeshEpisode(
+        team = Mesh(
             plugins=[Messaging(storage), EvidenceLibrary(storage)], store=storage
         )
         await team.join("a")
@@ -116,7 +116,7 @@ class TeamTests(IsolatedAsyncioTestCase):
         self.responses = asyncio.Queue()
         commands = Commands(terminal)
         self.addAsyncCleanup(commands.close)
-        team = MeshEpisode(commands)
+        team = Mesh(commands)
         await team.join("a", commands.watchers(owner="a"))
         await team.join("b")
         await team.watch("b", commands.watch_finished(command_id="k"))
@@ -146,8 +146,8 @@ class TeamTests(IsolatedAsyncioTestCase):
 
     async def test_two_clients_one_backend(self):
         storage = MemoryStore()
-        writer = MeshEpisode(plugins=[Messaging(storage)], store=storage)
-        reader = MeshEpisode(plugins=[Messaging(storage)], store=writer.store)
+        writer = Mesh(plugins=[Messaging(storage)], store=storage)
+        reader = Mesh(plugins=[Messaging(storage)], store=writer.store)
         await writer.join("leader")
         await reader.join("worker")
         waiting = asyncio.create_task(reader.wait("worker", 1, ["dm"], sender="leader"))
@@ -165,7 +165,7 @@ class TeamTests(IsolatedAsyncioTestCase):
 
     async def test_cancellation_unsubscribing_and_close(self):
         storage = MemoryStore()
-        team = MeshEpisode(
+        team = Mesh(
             plugins=[Messaging(storage), EvidenceLibrary(storage)], store=storage
         )
         await team.join("a")
@@ -187,7 +187,7 @@ class TeamTests(IsolatedAsyncioTestCase):
 
     async def test_watch_is_harness_only_and_wait_cannot_subscribe(self):
         storage = MemoryStore()
-        team = MeshEpisode(
+        team = Mesh(
             plugins=[Messaging(storage), EvidenceLibrary(storage)], store=storage
         )
         await team.join("a")
@@ -230,7 +230,7 @@ class TeamTests(IsolatedAsyncioTestCase):
     async def test_messaging_owns_its_collection(self):
         storage = MemoryStore()
         messaging = Messaging(storage)
-        team = MeshEpisode(messaging, store=storage)
+        team = Mesh(messaging, store=storage)
         self.addAsyncCleanup(team.close)
         self.assertIs(messaging.messages, storage.collection("messages"))
         await team.join("writer")
@@ -247,7 +247,7 @@ class TeamTests(IsolatedAsyncioTestCase):
         messages = MemoryCollection()
         storage = MemoryStore(collections={"messages": messages})
         storage.collection("web_assets")["url"] = "proof"
-        team = MeshEpisode(
+        team = Mesh(
             plugins=[
                 Messaging(storage),
                 EvidenceLibrary(storage),
@@ -281,7 +281,7 @@ class TeamTests(IsolatedAsyncioTestCase):
         watchers = [Watch("evidence_published")]
         agents = [Port(watchers) for _ in range(4)]
         watchers.clear()
-        team = await MeshEpisode.fixed(agents, EvidenceLibrary(storage), store=storage)
+        team = await Mesh.fixed(agents, EvidenceLibrary(storage), store=storage)
         self.addAsyncCleanup(team.store.close)
         self.assertEqual(list(team.ports), [f"agent_{i}" for i in range(1, 5)])
         await team.watch("agent_2", Watch("evidence_published"), enabled=False)
@@ -306,7 +306,7 @@ class TeamTests(IsolatedAsyncioTestCase):
 
     async def test_dm_and_broadcast_have_separate_permissions(self):
         storage = MemoryStore()
-        team = await MeshEpisode.fixed(
+        team = await Mesh.fixed(
             [
                 Port([Watch("dm", sender="agent_2")]),
                 Port([Watch("messaging_all")]),
@@ -345,7 +345,7 @@ class TeamTests(IsolatedAsyncioTestCase):
                 ]
             ),
         ]
-        team = await MeshEpisode.fixed(
+        team = await Mesh.fixed(
             agents, search, commands, messaging, store=storage
         )
         self.addAsyncCleanup(team.store.close)
@@ -371,7 +371,7 @@ class TeamTests(IsolatedAsyncioTestCase):
         storage = MemoryStore()
         storage.collection("web_assets")["url"] = "quoted"
         evidence = EvidenceLibrary(storage)
-        team = await MeshEpisode.fixed(
+        team = await Mesh.fixed(
             [Port(), Port([evidence.watch_published()])],
             Search(provider),
             WebTerminal(pages),
@@ -402,7 +402,7 @@ class TeamTests(IsolatedAsyncioTestCase):
         self.assertEqual(storage.collection("answers")["agent_1"], "private")
         self.assertEqual((await team.wait("agent_2", 0))["resource_id"], "evidence_1")
         self.assertEqual(await team.store.drain("submissions", "agent_2"), [])
-        limited = await MeshEpisode.fixed([Port()], Search(provider))
+        limited = await Mesh.fixed([Port()], Search(provider))
         self.addAsyncCleanup(limited.store.close)
         self.assertIn("error", await limited.dispatch("agent_1", "submit", {}))
         self.assertNotIn("evidence_published", limited.events)
@@ -418,7 +418,7 @@ class TeamTests(IsolatedAsyncioTestCase):
             Port([messaging.watch_broadcast()]),
             Port([messaging.watch_broadcast(tag="general")]),
         ]
-        team = await MeshEpisode.fixed(agents, messaging, store=storage)
+        team = await Mesh.fixed(agents, messaging, store=storage)
         self.addAsyncCleanup(team.store.close)
         await team.dispatch("agent_1", "message", {"to": "all", "text": "news"})
         self.assertEqual(await team.wait("agent_2", 0), {"reason": "inbox"})
@@ -458,7 +458,7 @@ class TeamTests(IsolatedAsyncioTestCase):
         }
         terminal.client.read_command = self.read_stream
         commands = Commands(terminal)
-        team = MeshEpisode(commands)
+        team = Mesh(commands)
         self.addAsyncCleanup(team.store.close)
         self.addAsyncCleanup(commands.close)
         await team.join("owner", commands.watchers(owner="owner"))
@@ -528,7 +528,7 @@ class TeamTests(IsolatedAsyncioTestCase):
         provider = AsyncMock()
         search = Search(provider)
         provider.search.return_value = {"results": ["source"]}
-        team = await MeshEpisode.fixed(
+        team = await Mesh.fixed(
             [Port(messaging.watchers()), Port()],
             search,
             messaging,

@@ -4,10 +4,13 @@
 !PYPI.md
 !litemesh/
 !litemesh/**
-!agent_search/
-!agent_search/**
-!agent_terminal/
-!agent_terminal/**
+!examples/
+!examples/agent_search/
+!examples/agent_search/**
+!examples/vmax/
+!examples/vmax/**
+!examples/agent_terminal/
+!examples/agent_terminal/**
 !true-multiagent/
 !true-multiagent/src/
 !true-multiagent/src/**

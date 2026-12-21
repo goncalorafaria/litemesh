@@ -3,17 +3,15 @@
 from litemesh import (
     LeaderSubmission,
     MemoryStore,
-    MeshEpisode,
+    Mesh,
     Messaging,
     Role,
     Submissions,
 )
 from litemesh.coop import Spawn
-from litemesh.misc.sandbox import SandboxMesh
 
 from .commands import Commands
 from .resources import load_prompt
-from .terminal import PodmanFleet
 from .terminal_actions import TerminalActions
 
 
@@ -27,7 +25,7 @@ def spawn_prompts(config):
     return parent, child
 
 
-class TerminalSpawnEpisode(MeshEpisode):
+class TerminalSpawnMesh(Mesh):
     def __init__(
         self, terminal, config, *, prompts=None, store=None, budgets=None, recorder=None
     ):
@@ -105,12 +103,3 @@ class TerminalSpawnEpisode(MeshEpisode):
         if self.streaming:
             watchers.extend(self.commands.watchers(owner=agent.id))
         return watchers
-
-
-class TerminalSpawnMesh(SandboxMesh):
-    sandbox_type = PodmanFleet
-    episode_type = TerminalSpawnEpisode
-
-    def __init__(self, config, *, store_factory=MemoryStore):
-        super().__init__(config, store_factory=store_factory)
-        self.prompts = spawn_prompts(config)

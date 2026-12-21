@@ -2,14 +2,14 @@ from types import SimpleNamespace
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import AsyncMock, patch
 
-from tmax_async_spawn.direct_runner import RunnerConfig
-from tmax_async_spawn.mesh import TerminalSpawnEpisode
-
 from agent_terminal.environment import TerminalEnvConfig
-from agent_terminal.mesh import TerminalEpisode
+from agent_terminal.mesh import TerminalMesh
+from tmax_async_spawn.direct_runner import RunnerConfig
+from tmax_async_spawn.mesh import TerminalSpawnMesh
+
 from litemesh import (
     MemoryStore,
-    MeshEpisode,
+    Mesh,
     Messaging,
     Notifications,
     Port,
@@ -24,7 +24,7 @@ class PortTests(IsolatedAsyncioTestCase):
     async def test_port_with_shared_watchers_limits_tools(self):
         store = MemoryStore()
         chat = Messaging(store)
-        async with MeshEpisode(chat, Submissions(store), store=store) as mesh:
+        async with Mesh(chat, Submissions(store), store=store) as mesh:
             await mesh.bind(Port(name="lead", tools=[chat], watchers=[chat.watch_dm()]))
             self.assertIs(mesh.ports["lead"], mesh.agents["lead"].port)
             self.assertEqual(
@@ -39,7 +39,7 @@ class PortTests(IsolatedAsyncioTestCase):
         messaging = Messaging(storage)
         evidence = EvidenceLibrary(storage)
         submissions = Submissions(storage)
-        mesh = MeshEpisode(plugins=[messaging, evidence, submissions], budgets={})
+        mesh = Mesh(plugins=[messaging, evidence, submissions], budgets={})
         self.addAsyncCleanup(mesh.close)
         watchers = [
             messaging.watch_dm(),
@@ -86,7 +86,7 @@ class PortTests(IsolatedAsyncioTestCase):
 
     async def test_wait_and_notification_filters_are_independent(self):
         messages = Messaging(MemoryStore())
-        mesh = MeshEpisode(plugins=[messages])
+        mesh = Mesh(plugins=[messages])
         self.addAsyncCleanup(mesh.close)
         await mesh.join(
             "a",
@@ -107,7 +107,7 @@ class PortTests(IsolatedAsyncioTestCase):
         storage = MemoryStore()
         evidence = EvidenceLibrary(storage)
         messages = Messaging(storage)
-        mesh = MeshEpisode(plugins=[evidence, messages], store=storage)
+        mesh = Mesh(plugins=[evidence, messages], store=storage)
         self.addAsyncCleanup(mesh.close)
         await mesh.join(
             "a",
@@ -122,7 +122,7 @@ class PortTests(IsolatedAsyncioTestCase):
         self.assertEqual((await mesh.wait("a", 0))["resource_id"], "record")
 
     async def test_empty_mesh_has_no_implicit_messaging(self):
-        mesh = MeshEpisode(plugins=[])
+        mesh = Mesh(plugins=[])
         self.addAsyncCleanup(mesh.close)
         await mesh.join("solo", tools=[])
         self.assertEqual(mesh.schemas("solo"), [])
@@ -138,8 +138,8 @@ class PortTests(IsolatedAsyncioTestCase):
             output_tokenizer=cfg.output_tokenizer,
         )
         with patch("tmax_async_spawn.commands.Tokenizer") as tokenizer:
-            first = TerminalSpawnEpisode(AsyncMock(), cfg)
-            fixed = TerminalEpisode(AsyncMock(), fixed_config)
+            first = TerminalSpawnMesh(AsyncMock(), cfg)
+            fixed = TerminalMesh(AsyncMock(), fixed_config)
             self.addAsyncCleanup(first.close)
             self.addAsyncCleanup(fixed.close)
             leader = await first.create_leader("first")
@@ -155,8 +155,8 @@ class PortTests(IsolatedAsyncioTestCase):
                 "pathlib.Path.read_text",
                 side_effect=AssertionError("unexpected file read"),
             ):
-                second = TerminalSpawnEpisode(AsyncMock(), cfg)
-                other = TerminalEpisode(AsyncMock(), fixed_config)
+                second = TerminalSpawnMesh(AsyncMock(), cfg)
+                other = TerminalMesh(AsyncMock(), fixed_config)
                 self.addAsyncCleanup(second.close)
                 self.addAsyncCleanup(other.close)
                 await other.create_agents(

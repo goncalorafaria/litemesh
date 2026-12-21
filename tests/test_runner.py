@@ -9,9 +9,9 @@ from unittest.mock import AsyncMock
 import verifiers.v1 as vf
 from helpers import Agent as Policy
 from tmax_async_spawn.direct_runner import DirectSpawnRunner, DirectTurns, RunnerConfig
-from tmax_async_spawn.mesh import TerminalSpawnEpisode
+from tmax_async_spawn.mesh import TerminalSpawnMesh
 
-from litemesh import MeshEpisode, Plugin, Port
+from litemesh import Mesh, Plugin, Port
 from litemesh.runner import Agent, Runner
 from litemesh.verifiers import VerifiersTurns
 
@@ -56,7 +56,7 @@ async def fail_turn(policy, prompt):
 class RunnerTests(IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.probe = Probe()
-        self.team = MeshEpisode(plugins=[self.probe])
+        self.team = Mesh(plugins=[self.probe])
         self.config = SimpleNamespace(
             max_agents=2,
             max_output_tokens_per_agent=3,
@@ -210,9 +210,7 @@ class HybridModel:
 class DynamicAgentTests(IsolatedAsyncioTestCase):
     async def test_multiple_roots_and_child_without_submission(self):
         terminal = AsyncMock()
-        mesh = TerminalSpawnEpisode(
-            terminal, RunnerConfig("test", terminal_mode="bash")
-        )
+        mesh = TerminalSpawnMesh(terminal, RunnerConfig("test", terminal_mode="bash"))
         first = await mesh.create_leader("delegate")
         second = await mesh.create_leader("just prose")
         runner = Runner(mesh, DirectTurns(HybridModel()))

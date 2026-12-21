@@ -1,6 +1,6 @@
 from unittest import IsolatedAsyncioTestCase
 
-from litemesh import MemoryStore, MeshEpisode
+from litemesh import MemoryStore, Mesh
 from litemesh.libraries import EvidenceLibrary, SharedLibrary
 
 
@@ -34,7 +34,7 @@ class LibraryTests(IsolatedAsyncioTestCase):
             query=issue_tool("find", []),
             event="urgent_issue",
         )
-        team = MeshEpisode(issues, store=storage)
+        team = Mesh(issues, store=storage)
         self.addAsyncCleanup(team.close)
         await team.join("a")
         await team.join("b", issues.watchers())
@@ -50,7 +50,7 @@ class LibraryTests(IsolatedAsyncioTestCase):
     async def test_invalid_writes_are_silent(self):
         storage = MemoryStore()
         library = EvidenceLibrary(storage)
-        team = MeshEpisode(library, store=storage)
+        team = Mesh(library, store=storage)
         self.addAsyncCleanup(team.close)
         await team.join("a")
         await team.join("b", library.watchers())
@@ -71,7 +71,7 @@ class LibraryTests(IsolatedAsyncioTestCase):
     async def test_query_acknowledges_only_matches(self):
         storage = MemoryStore()
         library = EvidenceLibrary(storage)
-        team = MeshEpisode(library, store=storage)
+        team = Mesh(library, store=storage)
         self.addAsyncCleanup(team.close)
         await team.join("a")
         await team.join("b", library.watchers())

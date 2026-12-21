@@ -3,8 +3,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends git build-essen
 WORKDIR /opt/tmax
 COPY pyproject.toml PYPI.md README.md ./
 COPY litemesh litemesh
-COPY agent_search agent_search
-COPY agent_terminal agent_terminal
+COPY examples/agent_search examples/agent_search
+COPY examples/vmax examples/vmax
+COPY examples/agent_terminal examples/agent_terminal
 COPY true-multiagent/src true-multiagent/src
 COPY tmax-subagent-async-spawn tmax-subagent-async-spawn
 COPY synthetic-data synthetic-data

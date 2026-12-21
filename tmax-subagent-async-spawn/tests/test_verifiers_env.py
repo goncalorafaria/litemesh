@@ -9,15 +9,14 @@ from unittest.mock import patch
 from uuid import uuid4
 
 import verifiers.v1 as vf
+from agent_terminal import TerminalEnv
+from agent_terminal import load_environment as load_team
+from agent_terminal.mesh import TerminalMesh
 from aiohttp import web
 from tmax_async_spawn import SpawnEnv, load_environment
 from tmax_async_spawn.basic_inference_demo import run
-from tmax_async_spawn.mesh import TerminalSpawnEpisode, TerminalSpawnMesh
+from tmax_async_spawn.mesh import TerminalSpawnMesh
 from tmax_async_spawn.terminal import PodmanFleet
-
-from agent_terminal import TerminalEnv
-from agent_terminal import load_environment as load_team
-from agent_terminal.mesh import TerminalEpisode
 
 
 class FakeTerminal:
@@ -50,7 +49,7 @@ async def fake_session(env, row):
         await terminal.close()
 
 
-class ExamplePeers(TerminalEpisode):
+class ExamplePeers(TerminalMesh):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.peer = replace(
@@ -83,17 +82,13 @@ class ExamplePeers(TerminalEpisode):
         )
 
 
-class ReportsOnly(TerminalSpawnEpisode):
+class ReportsOnly(TerminalSpawnMesh):
     def watchers_for(self, agent):
         return [] if agent.parent_id else self.submissions.watchers()
 
 
-class ReportsOnlyMesh(TerminalSpawnMesh):
-    episode_type = ReportsOnly
-
-
 class ReportsOnlyEnv(SpawnEnv):
-    mesh_type = ReportsOnlyMesh
+    mesh_type = ReportsOnly
 
 
 class NativeEpisodeTest(unittest.IsolatedAsyncioTestCase):
@@ -220,7 +215,7 @@ class NativeEpisodeTest(unittest.IsolatedAsyncioTestCase):
                 )
                 self.assertIsInstance(vf.load_environment(peer_env.config), TerminalEnv)
                 if examples:
-                    peer_env.mesh.episode_type = ExamplePeers
+                    peer_env.mesh_type = ExamplePeers
                 async with peer_env.serving(), asyncio.timeout(25):
                     await run(config, row=row, env=peer_env)
                 result = json.loads((path / "result.json").read_bytes())

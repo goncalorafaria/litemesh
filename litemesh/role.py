@@ -6,7 +6,7 @@ from copy import deepcopy
 from dataclasses import dataclass
 
 from .agent import Agent
-from .episode import Port
+from .mesh import Port
 from .plugin import Plugin
 from .watchers import Watch
 

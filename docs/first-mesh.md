@@ -7,7 +7,7 @@ The reviewer watches direct messages. The worker can send and read messages. Bot
 ```python
 import asyncio
 
-from litemesh import MemoryStore, MeshEpisode, Messaging, Role
+from litemesh import MemoryStore, Mesh, Messaging, Role
 
 
 async def main():
@@ -17,23 +17,23 @@ async def main():
     reviewer = Role(starting_messages=opening, tools=[chat], watchers=[chat.watch_dm()])
     worker = Role(starting_messages=opening, tools=[chat])
 
-    async with MeshEpisode(plugins=[chat], store=store) as episode:
-        await episode.add_agent(reviewer.create("reviewer", task="Review the test results."))
-        await episode.add_agent(worker.create("worker", task="Run the tests."))
-        print(episode.describe())
+    async with Mesh(plugins=[chat], store=store) as mesh:
+        await mesh.add_agent(reviewer.create("reviewer", task="Review the test results."))
+        await mesh.add_agent(worker.create("worker", task="Run the tests."))
+        print(mesh.describe())
 
-        sent = await episode.dispatch("worker", "message", {
+        sent = await mesh.dispatch("worker", "message", {
             "to": "reviewer", "text": "All 12 tests passed."
         })
         assert sent["sent"]
 
-        wake = await episode.dispatch("reviewer", "wait", {
+        wake = await mesh.dispatch("reviewer", "wait", {
             "events": ["dm"], "timeout_seconds": 1
         })
         assert wake["reason"] == "inbox"
         assert wake["unread_by_sender"] == {"worker": 1}
 
-        inbox = await episode.dispatch("reviewer", "read_messages", {})
+        inbox = await mesh.dispatch("reviewer", "read_messages", {})
         print(inbox["messages"][0]["text"])
         assert inbox["unread_by_sender"] == {}
 
@@ -46,8 +46,8 @@ The final line of output is `All 12 tests passed.` The message arrived before th
 ## What the example creates
 
 - A [Role](https://github.com/goncalorafaria/litemesh/blob/main/litemesh/role.py) is a template. Each call to `create()` renders a fresh conversation and creates an [Agent](https://github.com/goncalorafaria/litemesh/blob/main/litemesh/agent.py) with its own status, counters and port.
-- A [Port](https://github.com/goncalorafaria/litemesh/blob/main/litemesh/episode.py) lists the tools available to that agent. Here the reviewer also gets `wait` and `check_notifications` because its role supplies watchers. The worker has neither.
-- The episode registers both agents and routes calls by agent ID. Inspect `episode.schemas("reviewer")` to see exactly what the model receives.
+- A [Port](https://github.com/goncalorafaria/litemesh/blob/main/litemesh/mesh.py) lists the tools available to that agent. Here the reviewer also gets `wait` and `check_notifications` because its role supplies watchers. The worker has neither.
+- The mesh registers both agents and routes calls by agent ID. Inspect `mesh.schemas("reviewer")` to see exactly what the model receives.
 - The context manager closes the plugins and store. For a real rollout, [MeshEnv](rollouts.md) manages this scope.
 
 Try changing the destination to `"all"` and replacing the reviewer's filter with `chat.watch_broadcast()`. Change the wait event to `"messaging_all"` as well. The unread count still identifies the worker.

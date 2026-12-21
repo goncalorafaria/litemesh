@@ -1,6 +1,6 @@
 from unittest import IsolatedAsyncioTestCase
 
-from litemesh import EventRecorder, MemoryStore, MeshEpisode, Messaging
+from litemesh import EventRecorder, MemoryStore, Mesh, Messaging
 
 
 class RecorderTests(IsolatedAsyncioTestCase):
@@ -13,12 +13,12 @@ class RecorderTests(IsolatedAsyncioTestCase):
         self.assertEqual(history[0]["data"]["calls"], [1])
         history[0]["data"]["calls"].clear()
         self.assertEqual(recorder.snapshot()[0]["data"]["calls"], [1])
-        self.assertEqual(MeshEpisode().recorder.snapshot(), [])
+        self.assertEqual(Mesh().recorder.snapshot(), [])
 
     async def test_recording_does_not_notify_or_copy_private_payload(self):
         recorder = EventRecorder()
         storage = MemoryStore()
-        mesh = MeshEpisode(
+        mesh = Mesh(
             plugins=[Messaging(storage)], store=storage, recorder=recorder
         )
         self.addAsyncCleanup(mesh.close)

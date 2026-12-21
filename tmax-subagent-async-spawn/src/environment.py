@@ -13,7 +13,8 @@ from litemesh.inference import Backend
 from litemesh.misc.sandbox import SandboxLifecycle
 
 from .inputs import task_row
-from .mesh import TerminalSpawnMesh
+from .mesh import TerminalSpawnMesh, spawn_prompts
+from .terminal import PodmanFleet
 
 
 class SpawnTaskset(vf.Taskset[TMaxTask, TMaxTasksetConfig]):
@@ -61,8 +62,13 @@ class SpawnEnvConfig(TerminalConfig):
 
 
 class SpawnEnv(SandboxLifecycle, vf.Env[SpawnEnvConfig]):
+    sandbox_type = PodmanFleet
     mesh_type = TerminalSpawnMesh
     trace_key = "spawn"
+
+    def __init__(self, config, *, store_factory=MemoryStore):
+        super().__init__(config, store_factory=store_factory)
+        self.prompts = spawn_prompts(config)
 
 
 def load_environment(

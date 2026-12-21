@@ -3,7 +3,7 @@
 import asyncio
 from unittest import IsolatedAsyncioTestCase
 
-from litemesh import MemoryStore, MeshEpisode, Messaging, Plugin, Port, Watch
+from litemesh import MemoryStore, Mesh, Messaging, Plugin, Port, Watch
 from litemesh.libraries import EvidenceLibrary
 
 
@@ -34,7 +34,7 @@ class DispatcherTests(IsolatedAsyncioTestCase):
         audit = Stage("audit", log)
         verify = Stage("verify", log, "checked")
         complete = Stage("complete", log)
-        team = await MeshEpisode.fixed(
+        team = await Mesh.fixed(
             [
                 Port([Watch("checked")]),
                 Port([Watch("checked")]),
@@ -92,7 +92,7 @@ class DispatcherTests(IsolatedAsyncioTestCase):
         messaging = Messaging(storage)
         log = []
         audit = Stage("audit", log)
-        team = await MeshEpisode.fixed(
+        team = await Mesh.fixed(
             [Port(), Port()], audit, messaging, store=storage
         )
         self.addAsyncCleanup(team.store.close)
@@ -104,7 +104,7 @@ class DispatcherTests(IsolatedAsyncioTestCase):
     async def test_background_push_and_cycle_recovery(self):
         log = []
         stage = Stage("repeat", log, "tick")
-        team = await MeshEpisode.fixed([Port(), Port()], stage)
+        team = await Mesh.fixed([Port(), Port()], stage)
         self.addAsyncCleanup(team.store.close)
         team.dispatcher.link(Watch("tick", resource_id="loop"), stage)
         with self.assertRaisesRegex(RuntimeError, "feedback loops"):
@@ -119,7 +119,7 @@ class DispatcherTests(IsolatedAsyncioTestCase):
         log = []
         receiver = Stage("receiver", log)
         receiver.subscriptions = source.watchers()
-        team = await MeshEpisode.fixed(
+        team = await Mesh.fixed(
             [Port(source.watchers()), Port()], source, passive, receiver
         )
         self.addAsyncCleanup(team.store.close)

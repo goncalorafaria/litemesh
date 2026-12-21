@@ -9,7 +9,7 @@ from litemesh import (
     FirstSubmission,
     LeaderSubmission,
     MemoryStore,
-    MeshEpisode,
+    Mesh,
     Port,
     Role,
     Submissions,
@@ -43,7 +43,7 @@ class ParentAndWorker:
 class TerminationTests(IsolatedAsyncioTestCase):
     async def team(self, policy):
         store = MemoryStore()
-        mesh = await MeshEpisode.fixed(
+        mesh = await Mesh.fixed(
             [Port(name="alice"), Port(name="bob")],
             Submissions(store),
             store=store,
@@ -116,7 +116,7 @@ class TerminationTests(IsolatedAsyncioTestCase):
                 starting_messages=[{"role": "user", "content": "parent"}],
                 tools=[spawn, submit],
             )
-            async with MeshEpisode(
+            async with Mesh(
                 spawn, submit, store=store, termination=policy
             ) as mesh:
                 root = await mesh.add_agent(parent.create("root"))

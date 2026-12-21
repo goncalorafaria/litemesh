@@ -4,40 +4,41 @@
 
 Install with Python 3.12 using `python -m pip install litemesh`.
 
-[Documentation](docs/README.md) · [First mesh](docs/first-mesh.md) · [Rollout lifecycle](docs/rollouts.md) · [Events](docs/events.md) · [Writing plugins](docs/plugins.md)
+[Documentation](docs/README.md) · [First mesh](docs/first-mesh.md) · [Rollout lifecycle](docs/rollouts.md) · [Events](docs/events.md) · [Writing plugins](docs/plugins.md) · [VMAX example](examples/vmax/) · [Judge guide](docs/vmax.md)
 
-The harness is a **plugin mesh**. A reusable [Mesh](litemesh/mesh.py) owns shared clients and configuration. Each task runs in a [MeshEpisode](litemesh/episode.py) with fresh plugins, agents, storage and budgets. A plugin can publish events, consume them, or do both. Use [`@tool`](litemesh/plugin.py) to expose a plugin method to the model.
+A [Mesh](litemesh/mesh.py) is one live run. It owns its agents, plugins, storage and budget usage. The [environment](litemesh/environment.py) shares clients and prompt templates across runs. A plugin can publish events, consume them, or do both. Use [`@tool`](litemesh/plugin.py) to expose a plugin method to the model.
 
-The harness chooses the connections. A `Watch` is a passive filter for an event type, optionally narrowed by sender or resource. An [Agent](litemesh/agent.py) owns the conversation, status transitions, timing and trace. Use `agent.is_running()`, `agent.submit(summary)` and `agent.finish(status)` to manage its lifecycle. A [Port](litemesh/episode.py) defines one participant’s interface to the mesh. Give [Wait and Notifications](litemesh/coop/) the same filters or choose separate ones for wake-ups and tool results.
+The harness chooses the connections. A `Watch` is a passive filter for an event type, optionally narrowed by sender or resource. An [Agent](litemesh/agent.py) owns the conversation, status transitions, timing and trace. Use `agent.is_running()`, `agent.submit(summary)` and `agent.finish(status)` to manage its lifecycle. A [Port](litemesh/mesh.py) defines one participant’s interface to the mesh. Give [Wait and Notifications](litemesh/coop/) the same filters or choose separate ones for wake-ups and tool results.
 
-## Reuse a mesh
+## Run a mesh
 
 ```python
 from litemesh import Mesh, Messaging
 
 async with Mesh(plugins=[Messaging]) as mesh:
-    async with mesh.launch() as episode:
-        await episode.join("alice")
-        await episode.join("bob")
-        await episode.dispatch("alice", "message", {"to": "bob", "text": "Ready"})
-        print(await episode.dispatch("bob", "read_messages", {}))
+    await mesh.join("alice")
+    await mesh.join("bob")
+    await mesh.dispatch("alice", "message", {"to": "bob", "text": "Ready"})
+    print(await mesh.dispatch("bob", "read_messages", {}))
 ```
 
-The generic mesh accepts plugin factories that take an episode store. Task meshes such as `SearchMesh` and `TerminalSpawnMesh` also create the initial roster. See [episode ownership](docs/rollouts.md#1-open-the-task).
+The generic mesh accepts plugin factories that take the mesh store. Task meshes such as `SearchMesh` and `TerminalSpawnMesh` also create the initial roster. See [resource ownership](docs/rollouts.md#1-open-the-task).
 
-## Compose a single episode
+For existing callers, replace the old two-step launch with a single `async with Mesh(...) as mesh`. For a Verifiers task, use `async with env.create_mesh(task) as mesh`. Create a fresh mesh for each run.
+
+## Connect plugins and agents
 
 Register shared plugins once per rollout. Each port lists exactly what an agent can call.
 
 ```python
-from litemesh import Agent, MemoryStore, MeshEpisode, Messaging, Port, Submissions
+from litemesh import Agent, MemoryStore, Mesh, Messaging, Port, Submissions
 from litemesh.libraries import EvidenceLibrary
 
 storage = MemoryStore()
 messaging = Messaging(storage)
 evidence = EvidenceLibrary(storage)
 submissions = Submissions(storage)
-episode = MeshEpisode(plugins=[messaging, evidence, submissions], store=storage, budgets={})
+mesh = Mesh(plugins=[messaging, evidence, submissions], store=storage, budgets={})
 
 watchers = [
     messaging.watch_dm(),
@@ -45,7 +46,7 @@ watchers = [
     evidence.watch_published(),
     submissions.watch_submitted(),
 ]
-await episode.add_agent(Agent(
+await mesh.add_agent(Agent(
     id="agent_1",
     starting_messages=[
         {"role": "system", "content": "Review your teammate's findings and submit the answer."},
@@ -53,7 +54,7 @@ await episode.add_agent(Agent(
     ],
     port=Port(tools=[evidence, messaging, submissions], watchers=watchers),
 ))
-await episode.add_agent(Agent(
+await mesh.add_agent(Agent(
     id="agent_2",
     starting_messages=[
         {"role": "system", "content": "Send your analysis to agent_1."},
@@ -63,13 +64,13 @@ await episode.add_agent(Agent(
 ))
 ```
 
-`episode.agents[name]` holds the agent and its resolved port. `episode.active_agents()` returns running agents in registration order. `episode.parent_of(name)` returns an agent or `None` for a root. `episode.children_of(name)` returns immediate children, including finished ones. The registry remains available after the rollout.
+`mesh.agents[name]` holds the agent and its resolved port. `mesh.active_agents()` returns running agents in registration order. `mesh.parent_of(name)` returns an agent or `None` for a root. `mesh.children_of(name)` returns immediate children, including finished ones. The registry remains available after the rollout.
 
 Here only `agent_1` can submit. The dispatcher rejects calls missing from an explicit tool list. `tools=[]` exposes no tools. Use `Port(tools=[...], watchers=[...])` to give wait and notification tools the same filters. The shorthand `Port(watchers)` gives a peer all shared tools plus wait and notification handling. Omit `store` to use a separate in-memory store for coordination.
 
 ### Reusable roles
 
-A [Role](litemesh/role.py) creates agents with independent conversations and ports. The tools themselves are shared within the episode. Supply the entire initial conversation in `starting_messages`.
+A [Role](litemesh/role.py) creates agents with independent conversations and ports. The tools themselves are shared within the mesh. Supply the entire initial conversation in `starting_messages`.
 
 ```python
 from litemesh import Role
@@ -86,16 +87,16 @@ researcher = Role(
 )
 
 agent = researcher.create("agent_3", lead="agent_1", question=question)
-await episode.add_agent(agent)
+await mesh.add_agent(agent)
 ```
 
 Both `Role` and `Agent` require `starting_messages`. A role renders named slots such as `{name}`, `{parent_id}` and `{question}` once. Inserted values and tool call arguments stay literal. An agent keeps the rendered opening separate from its live `messages`. Use an empty list for tool-only replays.
 
 A watcher list adds `Wait` and `Notifications`. For agent-specific subscriptions, pass a function that accepts the agent and returns its watchers. Omit `watchers` to expose only the listed tools. See the [leader and worker roles](tmax-subagent-async-spawn/src/mesh.py) for both modes.
 
-### Inspect an episode
+### Inspect a mesh
 
-Run `print(episode.describe())` after creating agents to check the actual tools, watcher filters and budget limits before inference. Call it again during a rollout to see new children and agent statuses. It omits prompts and message contents.
+Run `print(mesh.describe())` after creating agents to check the actual tools, watcher filters and budget limits before inference. Call it again during a rollout to see new children and agent statuses. It omits prompts and message contents.
 
 ### Run the agents
 
@@ -105,10 +106,10 @@ One [Runner](litemesh/runner.py) executes every mesh. The mesh creates the initi
 from litemesh.runner import Runner
 from litemesh.verifiers import VerifiersTurns
 
-async with env.serving(), env.mesh.launch(task) as episode:
+async with env.serving(), env.create_mesh(task) as mesh:
     model = VerifiersTurns(task, policies, env.config)
-    reports = await Runner(episode, model).run()
-    result = await episode.result()
+    reports = await Runner(mesh, model).run()
+    result = await mesh.result()
 ```
 
 ### Termination
@@ -122,14 +123,14 @@ Choose a [termination policy](litemesh/termination.py) when building the mesh, f
 | `FirstSubmission()` | Any agent submits, or everyone exits without submitting | Fixed terminal |
 | `AllSubmissions()` | Everyone exits. Every agent must have submitted to satisfy the policy. | Search |
 
-Inspect `episode.outcome.satisfied` after the run. This describes completion independently of grading. Reports follow the initial roster order. See [termination details](docs/rollouts.md#5-termination) for missing submissions and worker cleanup. Use `async with mesh:` when running a mesh directly.
+Inspect `mesh.outcome.satisfied` after the run. This describes completion independently of grading. Reports follow the initial roster order. See [termination details](docs/rollouts.md#5-termination) for missing submissions and worker cleanup. Use `async with mesh:` when running a mesh directly.
 
 Each Verifiers environment declares its team in code. Edit the mesh to change plugins and subscriptions. The environment manages task resources, model turns and scoring.
 
 | Environment | Mesh definition |
 | --- | --- |
-| [SearchEnv](agent_search/environment.py) | [SearchMesh](agent_search/mesh.py) registers four peers before the first turn |
-| [TerminalEnv](agent_terminal/environment.py) | [TerminalMesh](agent_terminal/mesh.py) starts four equal peers in one shared container |
+| [SearchEnv](examples/agent_search/environment.py) | [SearchMesh](examples/agent_search/mesh.py) registers four peers before the first turn |
+| [TerminalEnv](examples/agent_terminal/environment.py) | [TerminalMesh](examples/agent_terminal/mesh.py) starts four equal peers in one shared container |
 | [SpawnEnv](tmax-subagent-async-spawn/src/environment.py) | [TerminalSpawnMesh](tmax-subagent-async-spawn/src/mesh.py) adds the leader and spawned children to one shared container |
 
 Use the native Verifiers constructors directly.
@@ -144,9 +145,9 @@ terminal_env = TerminalEnv(terminal_config)
 spawn_env = SpawnEnv(spawn_config)
 ```
 
-Both terminal environments use [SandboxLifecycle](litemesh/misc/sandbox.py) with `sandbox_type = PodmanFleet`. They open one client per serving environment and use a fresh container for each episode.
+Both terminal environments use [SandboxLifecycle](litemesh/misc/sandbox.py) with `sandbox_type = PodmanFleet`. They open one client per serving environment and use a fresh container for each mesh.
 
-Each episode gets fresh plugins, storage, ports, budget usage and rendered prompts. Search clients and Podman connections live on the serving environment. The process caches prompt templates, parsed tool schemas and terminal tokenizers. Each schema load returns an editable copy. Restart after changing prompt or schema files. Pass `store_factory=MyStore` to any constructor to change storage. See the [search example](examples/search_team.py) for `env.serving()` and `env.run_slot(...)`.
+Each episode gets fresh plugins, storage, ports, budget usage and rendered prompts. Search clients and Podman connections live on the serving environment. The process caches prompt templates, parsed tool schemas and terminal tokenizers. Each schema load returns an editable copy. Restart after changing prompt or schema files. Pass `store_factory=MyStore` to an environment constructor to change storage. See the [search example](examples/search_team.py) for `env.serving()` and `env.run_slot(...)`.
 
 ### vLLM and gVLLM
 
@@ -162,13 +163,13 @@ from agent_terminal import load_environment
 env = load_environment("tasks.jsonl", "head+sqlite:///weka/path/head.sqlite3", max_agents=4)
 ```
 
-Like search, fixed terminal teams sample distinct IDs from a pool of 64 and shuffle each peer list. Set the task row’s `evaluation_seed` to reproduce both. All peers receive the same task and a [prompt](agent_terminal/prompts/peer.txt) listing their teammates. They can broadcast, DM, wait and read shared command output. Each watches its own command progress and completion. The roster stays fixed. The first valid `submit` ends team work, releases waiters and triggers one private grade shared by every trace. The export records `submitted_by`.
+Like search, fixed terminal teams sample distinct IDs from a pool of 64 and shuffle each peer list. Set the task row’s `evaluation_seed` to reproduce both. All peers receive the same task and a [prompt](examples/agent_terminal/prompts/peer.txt) listing their teammates. They can broadcast, DM, wait and read shared command output. Each watches its own command progress and completion. The roster stays fixed. The first valid `submit` ends team work, releases waiters and triggers one private grade shared by every trace. The export records `submitted_by`.
 
 Edit [terminal_team.toml](examples/terminal_team.toml) for your dataset, model and Podman fleet, then run `python -m agent_terminal --config examples/terminal_team.toml`. Set `terminal_mode = "bash"` for blocking commands. Streaming is the default.
 
 ### Rollout history
 
-Each episode owns one [EventRecorder](litemesh/recorder.py). Use `episode.recorder.snapshot()` for a chronological copy of agent lifecycle events, model calls, tool calls, and pushed event metadata. Recording never wakes an agent or creates a message. Search also records its domain-specific metrics, including message text and research arguments. Treat exported histories as private rollout data.
+Each mesh owns one [EventRecorder](litemesh/recorder.py). Use `mesh.recorder.snapshot()` for a chronological copy of agent lifecycle events, model calls, tool calls, and pushed event metadata. Recording never wakes an agent or creates a message. Search also records its domain-specific metrics, including message text and research arguments. Treat exported histories as private rollout data.
 
 ### Rollout budgets
 
@@ -187,18 +188,18 @@ budgets = {
 
 The [ledger](litemesh/budget.py) shares limits across the rollout by default. It also enforces the existing per-agent limits on turns, tool calls and output tokens. Concurrent model calls reserve output tokens and release unused tokens on completion. Compute uses positive integer costs per model or tool call. Unlisted calls are free. Seconds measure elapsed wall time.
 
-Tool results carry low-budget warnings. Inspect `episode.budgets.snapshot(name)` during a rollout or `trace.info["budgets"]` at agent completion.
+Tool results carry low-budget warnings. Inspect `mesh.budgets.snapshot(name)` during a rollout or `trace.info["budgets"]` at agent completion.
 
 ### User input
 
 The [cooperation plugins](litemesh/coop/) handle peer messages, waits and notifications. The [I/O plugins](litemesh/io/) handle user input and submissions. Add `UserStream` to let the host send instructions during a rollout.
 
 ```python
-from litemesh import MeshEpisode, Port
+from litemesh import Mesh, Port
 from litemesh.io import UserStream
 
 stream = UserStream()
-team = await MeshEpisode.fixed([Port([stream.watch_message()], name="lead")], stream)
+team = await Mesh.fixed([Port([stream.watch_message()], name="lead")], stream)
 await stream.send(team, "Check the second source.", to="lead")
 ```
 
@@ -228,14 +229,11 @@ For a terminal variant where only the leader can wait and only child reports tri
 
 ```python
 from tmax_async_spawn import SpawnEnv
-from tmax_async_spawn.mesh import TerminalSpawnMesh, TerminalSpawnEpisode
-
-class ReportsOnly(TerminalSpawnEpisode):
-    def watchers_for(self, agent):
-        return [] if agent.parent_id else self.submissions.watchers()
+from tmax_async_spawn.mesh import TerminalSpawnMesh
 
 class ReportsOnlyMesh(TerminalSpawnMesh):
-    episode_type = ReportsOnly
+    def watchers_for(self, agent):
+        return [] if agent.parent_id else self.submissions.watchers()
 
 class ReportsOnlyEnv(SpawnEnv):
     mesh_type = ReportsOnlyMesh
@@ -260,7 +258,7 @@ A receiving plugin can publish another event. The dispatcher processes these fol
 - `subscriptions` lists the passive filters for incoming events.
 - `on_event()` handles a match and may publish follow-up events. It does nothing by default.
 - `on_finish()` handles agent exits, including delivery of child reports to parents.
-- `on_call()` observes direct tool results before notifications are attached. The [search metrics plugin](agent_search/metrics.py) uses this hook.
+- `on_call()` observes direct tool results before notifications are attached. The [search metrics plugin](examples/agent_search/metrics.py) uses this hook.
 - `@tool` exposes an async method. The mesh supplies `agent` or `mesh, agent`. The model supplies the other arguments. Dynamic tools such as shared libraries can implement `dispatch()` directly.
 
 Register plugins with `Mesh`. Only tools appear in model schemas. See the [three-round test](tests/test_dispatcher.py) for an event-only plugin and the [four-agent traces](tests/rollouts/README.md) for complete examples.
@@ -298,7 +296,7 @@ The [terminal mesh](tmax-subagent-async-spawn/src/mesh.py) subscribes each agent
 
 ### Four-agent search
 
-The [mesh](agent_search/mesh.py) assigns names, renders prompts, and registers watchers. The [metrics plugin](agent_search/metrics.py) records messages, waits, and research activity. The environment attaches those metrics to traces after judging.
+The [mesh](examples/agent_search/mesh.py) assigns names, renders prompts, and registers watchers. The [metrics plugin](examples/agent_search/metrics.py) records messages, waits, and research activity. The environment attaches those metrics to traces after judging.
 
 ```python
 from agent_search.environment import SearchEnv
@@ -308,9 +306,9 @@ async with env.serving():
     await env.run(task, policies)
 ```
 
-[MeshEnv.run](litemesh/environment.py) enters `self.mesh.launch(task)`, runs the registered agents, then calls `episode.result()` and `record_result(...)` before cleanup. The [search mesh](agent_search/mesh.py) loads prompt templates once and shares a client pool. Each search episode renders task-specific messages and owns its evidence and answers.
+[MeshEnv.run](litemesh/environment.py) enters `self.create_mesh(task)`, runs the registered agents, then calls `mesh.result()` and `record_result(...)` before cleanup. The [search environment](examples/agent_search/environment.py) loads prompt templates once and shares a client pool. Each search episode renders task-specific messages and owns its evidence and answers.
 
-The [Verifiers environment](agent_search/environment.py), [gateway clients](agent_search/clients.py), prompts and judge ship in this project. Use `agent_search` as the Verifiers taskset and harness ID. The four peers sample distinct names from `agent_1` through `agent_64` by default. An accepted answer triggers `peer_submitted` for subscribed teammates. Only the submitter ID is shared. Use `wait(events=["peer_submitted"], sender="agent_23")` to wait for a specific peer.
+The [Verifiers environment](examples/agent_search/environment.py), [gateway clients](examples/agent_search/clients.py), prompts and judge ship in this project. Use `agent_search` as the Verifiers taskset and harness ID. The four peers sample distinct names from `agent_1` through `agent_64` by default. An accepted answer triggers `peer_submitted` for subscribed teammates. Only the submitter ID is shared. Use `wait(events=["peer_submitted"], sender="agent_23")` to wait for a specific peer.
 
 Run the [four-agent example](examples/search_team.py) from the checkout with the project dependencies installed. Each JSONL row needs a `question`. Provide `answer` and `search_judge` for grading. Set `SEARCH_MODEL_API_KEY` for the model endpoint.
 
@@ -323,7 +321,7 @@ python -m examples.search_team --input_path questions.jsonl --index 0 \
 
 ### Per-agent subscriptions
 
-Use `episode.schemas(name)` to expose the events that agent can wait for. An empty watcher list removes the wait tool. If every live agent waits and no background work remains, the leader receives `all_waiting`.
+Use `mesh.schemas(name)` to expose the events that agent can wait for. An empty watcher list removes the wait tool. If every live agent waits and no background work remains, the leader receives `all_waiting`.
 
 - `message(to="all", text=...)` broadcasts to live teammates. Use an agent ID for a DM.
 - `check_notifications` acknowledges transient notices. Messages and child reports stay unread until `read_messages` and `read_submissions`.
@@ -367,7 +365,7 @@ Messaging is optional. Register it with `Mesh(plugins=[Messaging])`. Messages us
 
 In memory, brackets return live values and missing keys raise `KeyError`. For backend-independent plugin code, use `await collection.get(key)` to read a snapshot and `await collection.set(key, value)` to save changes.
 
-[Web browsing](agent_search/assets.py) writes page bodies to `web_assets`. [Evidence](litemesh/libraries/evidence.py) checks quotes against those pages and writes to `evidence.records`. Messages, submissions, notifications and private answers use separate prefixes. Write through the plugins during a run so watchers wake up.
+[Web browsing](examples/agent_search/assets.py) writes page bodies to `web_assets`. [Evidence](litemesh/libraries/evidence.py) checks quotes against those pages and writes to `evidence.records`. Messages, submissions, notifications and private answers use separate prefixes. Write through the plugins during a run so watchers wake up.
 
 To back just the pages with a started LiteRegistry `CacheServiceClient`, pass this factory to `SearchEnv(config, store_factory=new_store)`.
 

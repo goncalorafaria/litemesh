@@ -4,53 +4,54 @@ Start at [MeshEnv.run](https://github.com/goncalorafaria/litemesh/blob/main/lite
 
 ```mermaid
 flowchart TD
-    A["Verifiers task and policies"] --> B["env.mesh.launch(task)"]
-    B --> C["episode.create_agents(task)"]
-    C --> D["Runner(episode, model).run()"]
+    A["Verifiers task and policies"] --> B["env.create_mesh(task)"]
+    B --> C["mesh.create_agents(task)"]
+    C --> D["Runner(mesh, model).run()"]
     D --> T["Termination policy"]
-    T --> E["episode.result()"]
+    T --> E["mesh.result()"]
     E --> F["env.record_result(...)"]
-    F --> G["Close episode and task resources"]
+    F --> G["Close mesh and task resources"]
 ```
 
 ## 1. Open the task
 
-[MeshEnv](https://github.com/goncalorafaria/litemesh/blob/main/litemesh/environment.py) constructs a [Mesh](https://github.com/goncalorafaria/litemesh/blob/main/litemesh/mesh.py) once. Serving opens its clients. Every task enters a fresh [MeshEpisode](https://github.com/goncalorafaria/litemesh/blob/main/litemesh/episode.py). Closing one episode leaves the others running.
+[MeshEnv](https://github.com/goncalorafaria/litemesh/blob/main/litemesh/environment.py) owns the resources shared across tasks. Each call to `env.create_mesh(task)` opens a fresh [Mesh](https://github.com/goncalorafaria/litemesh/blob/main/litemesh/mesh.py) and creates the initial agents. Closing one mesh leaves the others running.
 
 ```python
-from agent_search.mesh import SearchMesh
+from agent_search import SearchEnv
 
-async with SearchMesh(config) as mesh:
-    async with mesh.launch(task_a) as first, mesh.launch(task_b) as second:
+env = SearchEnv(config)
+async with env.serving():
+    async with env.create_mesh(task_a) as first, env.create_mesh(task_b) as second:
         assert first.store is not second.store
-        assert first.clients is second.clients
+        assert first.clients is second.clients is env.clients
         print(first.describe())
 ```
 
-| Shared for the serving lifetime | Private to each episode |
+| Shared for the serving lifetime | Private to each mesh |
 | --- | --- |
 | Search HTTP pool and gateway clients | Asset collection, evidence and answers |
 | Podman client | Container, streaming readers and command buffers |
 | Prompt templates and cached schema files | Rendered messages, agents, ports and plugin state |
 | Budget configuration | Usage, recorder, termination decision and gVLLM group ID |
 
-Verifiers uses trace-specific interception endpoints and credentials. Its [chat adapter](https://github.com/goncalorafaria/litemesh/blob/main/litemesh/inference.py) keeps those connections scoped to the trace. The [sandbox mesh](https://github.com/goncalorafaria/litemesh/blob/main/litemesh/misc/sandbox.py) gives agents in the same terminal episode a shared filesystem.
+Verifiers uses trace-specific interception endpoints and credentials. Its [chat adapter](https://github.com/goncalorafaria/litemesh/blob/main/litemesh/inference.py) keeps those connections scoped to the trace. The [sandbox lifecycle](https://github.com/goncalorafaria/litemesh/blob/main/litemesh/misc/sandbox.py) gives agents in the same terminal episode a shared filesystem.
 
 ## 2. Build the initial roster
 
 | Mesh | Who starts | How work finishes |
 | --- | --- | --- |
-| [Search](https://github.com/goncalorafaria/litemesh/blob/main/agent_search/mesh.py) | Fixed peers with shared evidence | Peers submit private answers. The [environment](https://github.com/goncalorafaria/litemesh/blob/main/agent_search/environment.py) judges the answers. |
-| [Fixed terminal](https://github.com/goncalorafaria/litemesh/blob/main/agent_terminal/mesh.py) | Equal peers in one shell environment | The first valid submission ends peer work. The [environment](https://github.com/goncalorafaria/litemesh/blob/main/agent_terminal/environment.py) verifies after the turns exit. |
+| [Search](https://github.com/goncalorafaria/litemesh/blob/main/examples/agent_search/mesh.py) | Fixed peers with shared evidence | Peers submit private answers. The [environment](https://github.com/goncalorafaria/litemesh/blob/main/examples/agent_search/environment.py) judges the answers. |
+| [Fixed terminal](https://github.com/goncalorafaria/litemesh/blob/main/examples/agent_terminal/mesh.py) | Equal peers in one shell environment | The first valid submission ends peer work. The [environment](https://github.com/goncalorafaria/litemesh/blob/main/examples/agent_terminal/environment.py) verifies after the turns exit. |
 | [Spawning terminal](https://github.com/goncalorafaria/litemesh/blob/main/tmax-subagent-async-spawn/src/mesh.py) | One leader | Children report to their parent. The leader submits the shared workspace for verification. |
 
-The mesh builds roles from shared plugin instances and creates agents from those roles. The runner requires each registered initial agent exactly once. Use `episode.describe()` here to inspect the roster before calling the model.
+The mesh builds roles from shared plugin instances and creates agents from those roles. The runner requires each registered initial agent exactly once. Use `mesh.describe()` here to inspect the roster before calling the model.
 
 ## 3. Run turns
 
 [Runner.run](https://github.com/goncalorafaria/litemesh/blob/main/litemesh/runner.py) schedules the initial agents concurrently. Each agent opens its own [Verifiers interaction](https://github.com/goncalorafaria/litemesh/blob/main/litemesh/verifiers.py) with its rendered chat history and tool schemas. The inference adapter assigns a shared scheduling group to peers and children when gVLLM is enabled.
 
-Within an agent's turn, the runner processes calls in order. Each call gets one tool result with any matching [notifications](events.md). A streaming command can keep running while that agent makes another call. A reply with no calls ends the agent as `missing_submit` unless another stop condition already applies.
+The runner processes calls in order unless every tool in the batch explicitly supports parallel execution. Each call gets one tool result with any matching [notifications](events.md). A streaming command can keep running while that agent makes another call. A reply with no calls ends the agent as `missing_submit` unless another stop condition already applies.
 
 The [budget ledger](https://github.com/goncalorafaria/litemesh/blob/main/litemesh/budget.py) accounts for model calls and tools. Limits can apply to the rollout or each agent. Concurrent model calls reserve output tokens and release unused capacity. Inspect `mesh.budgets.snapshot(name)` for remaining allowances and [the budget examples](https://github.com/goncalorafaria/litemesh#rollout-budgets) for configuration.
 
@@ -59,7 +60,7 @@ The [budget ledger](https://github.com/goncalorafaria/litemesh/blob/main/litemes
 Each `Spawn` targets one role. In this example, the lead can delegate a review. Reviewers can message the lead and watch for follow-up questions. They have no spawn tool.
 
 ```python
-from litemesh import MemoryStore, MeshEpisode, Messaging, Role
+from litemesh import MemoryStore, Mesh, Messaging, Role
 from litemesh.coop import Spawn
 
 store = MemoryStore()
@@ -78,7 +79,7 @@ lead = Role(
     tools=[chat, spawn],
     watchers=[chat.watch_dm()],
 )
-episode = MeshEpisode(chat, spawn, store=store)
+mesh = Mesh(chat, spawn, store=store)
 ```
 
 Register `lead.create("lead", task=question)` as the initial agent. When it calls `spawn(instructions="Check the proposed fix for races")`, the worker sees that text as its user message and `lead` in its system message. It gets a fresh conversation and port. The model cannot choose a different role or inherit extra tools. This example uses DMs for feedback. For structured reports, see the [terminal worker and its submission tool](https://github.com/goncalorafaria/litemesh/blob/main/tmax-subagent-async-spawn/src/mesh.py).
@@ -113,10 +114,10 @@ For example, if Alice submits and Bob runs out of tokens, both all-agent policie
 
 On early termination, the mesh blocks new calls and registrations, releases parked waits and ends remaining agents. The runner cancels outstanding background workers and lets in-flight initial turns settle before grading. Both all-agent policies let workers continue after their parent exits.
 
-During the run `episode.outcome` is `None` until the policy decides. Afterwards, inspect `episode.outcome.satisfied` and, for a decisive submission, `episode.outcome.submitted_by`. A satisfied policy says nothing about answer correctness. The recorder emits one `rollout_ended` event with the policy name and outcome.
+During the run `mesh.outcome` is `None` until the policy decides. Afterwards, inspect `mesh.outcome.satisfied` and, for a decisive submission, `mesh.outcome.submitted_by`. A satisfied policy says nothing about answer correctness. The recorder emits one `rollout_ended` event with the policy name and outcome.
 
 ## 6. Record and close
 
-The environment reads `episode.result()` and calls `record_result` while task resources are still open. The context then closes the episode, even if recording fails. Verifiers uses the recorded trace data during finalization.
+The environment reads `mesh.result()` and calls `record_result` while task resources are still open. The context then closes the mesh, even if recording fails. Verifiers uses the recorded trace data during finalization.
 
-For a new environment, keep the concrete `vf.Env[YourConfig]` base alongside `MeshEnv` so Verifiers can discover the config. Set `mesh_type` and implement `record_result(...)`. Implement `launch(task)` on the reusable mesh. It prepares resources, registers the initial agents, yields the episode and closes its resources on exit. Implement `result()` on the episode.
+For a new environment, combine `MeshEnv` with `vf.Env[YourConfig]`. Implement `create_mesh(task)` as an async context manager and `record_result(...)` to save the result. The live mesh implements `result()`. Open shared connections in `start()` and release them in `stop()`. Verifiers passes the collected traces to `finalize()` after the mesh closes.

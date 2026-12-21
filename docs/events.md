@@ -41,10 +41,10 @@ The terminal meshes subscribe each agent to its own commands by default. The [st
 
 [Dispatcher](https://github.com/goncalorafaria/litemesh/blob/main/litemesh/dispatcher.py) drains pushes in rounds. If a handler publishes a second event, the dispatcher finishes the current round first. Background producers start their own queue. Guardrails stop feedback loops after 128 rounds or more than 4,096 queued follow-ups.
 
-[MeshEpisode.tool_result](https://github.com/goncalorafaria/litemesh/blob/main/litemesh/episode.py) attaches updates to the direct result. Events never insert a user message. `check_notifications` acknowledges matching transient notices. Private messages and child reports stay queued until `read_messages` or `read_submissions` drains them.
+[Mesh.tool_result](https://github.com/goncalorafaria/litemesh/blob/main/litemesh/mesh.py) attaches updates to the direct result. Events never insert a user message. `check_notifications` acknowledges matching transient notices. Private messages and child reports stay queued until `read_messages` or `read_submissions` drains them.
 
 ## If an agent seems stuck
 
-- Inspect `episode.describe()` for the agent's tools and filters. Check the event type, sender and resource ID against `episode.recorder.snapshot()`.
+- Inspect `mesh.describe()` for the agent's tools and filters. Check the event type, sender and resource ID against `mesh.recorder.snapshot()`.
 - A wait defaults to 60 seconds and accepts 0–300 seconds. A pending matching event returns immediately. A timeout ends the wait only.
 - When every live agent waits and there is no pending background work or active external wait, [MemoryStore](https://github.com/goncalorafaria/litemesh/blob/main/litemesh/storage/memory.py) wakes the leader with `all_waiting`. If the leader has left, it wakes the first remaining ID in sorted order. See the [deadlock trace](https://github.com/goncalorafaria/litemesh/blob/main/tests/rollouts/all_waiting.json).

@@ -3,7 +3,7 @@ from unittest.mock import AsyncMock
 
 from tmax_async_spawn.direct_runner import DirectTurns
 
-from litemesh import MemoryStore, MeshEpisode, Messaging, Role
+from litemesh import MemoryStore, Mesh, Messaging, Role
 from litemesh.runner import Runner
 
 
@@ -11,7 +11,7 @@ class RoleTests(IsolatedAsyncioTestCase):
     async def test_roles_share_tools_but_isolate_prompts_and_watchers(self):
         store = MemoryStore()
         messages = Messaging(store)
-        mesh = MeshEpisode(plugins=[messages], store=store)
+        mesh = Mesh(plugins=[messages], store=store)
         self.addAsyncCleanup(mesh.close)
         worker = Role(
             starting_messages=[
@@ -46,7 +46,7 @@ class RoleTests(IsolatedAsyncioTestCase):
             {"role": "user", "content": "{task}"},
         ]
         role = Role(starting_messages=template)
-        mesh = MeshEpisode()
+        mesh = Mesh()
         agent = await mesh.add_agent(
             role.create("alice", task="Now solve {name}", example="one")
         )

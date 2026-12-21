@@ -2,7 +2,7 @@
 
 Build multi-agent harnesses for inference, evaluation and training. Give each role its own tools and event subscriptions, then launch independent episodes with shared clients.
 
-A [Mesh](https://github.com/goncalorafaria/litemesh/blob/main/litemesh/mesh.py) is a reusable harness. A [MeshEpisode](https://github.com/goncalorafaria/litemesh/blob/main/litemesh/episode.py) is one live execution. A runner advances the conversations in that episode. Verifiers returns a separate episode containing the recorded traces.
+A [Mesh](https://github.com/goncalorafaria/litemesh/blob/main/litemesh/mesh.py) holds the live state of one run. The environment shares clients and templates across runs. A runner advances the agents, and Verifiers collects their traces into an episode.
 
 ## Install
 
@@ -24,12 +24,11 @@ from litemesh import Mesh, Messaging
 
 async def main():
     async with Mesh(plugins=[Messaging]) as mesh:
-        async with mesh.launch() as episode:
-            await episode.join("lead")
-            await episode.join("worker")
-            await episode.dispatch("worker", "message", {"to": "lead", "text": "Ready"})
-            inbox = await episode.dispatch("lead", "read_messages", {})
-            print(inbox["messages"][0]["text"])
+        await mesh.join("lead")
+        await mesh.join("worker")
+        await mesh.dispatch("worker", "message", {"to": "lead", "text": "Ready"})
+        inbox = await mesh.dispatch("lead", "read_messages", {})
+        print(inbox["messages"][0]["text"])
 
 
 asyncio.run(main())
@@ -50,8 +49,8 @@ This prints `Ready` locally. No API keys or sandbox are required.
 
 | Change | File |
 | --- | --- |
-| Which agents exist and what they can call | [SearchMesh](https://github.com/goncalorafaria/litemesh/blob/main/agent_search/mesh.py), [TerminalMesh](https://github.com/goncalorafaria/litemesh/blob/main/agent_terminal/mesh.py), [TerminalSpawnMesh](https://github.com/goncalorafaria/litemesh/blob/main/tmax-subagent-async-spawn/src/mesh.py) |
-| Initial conversation and per-agent subscriptions | [Role](https://github.com/goncalorafaria/litemesh/blob/main/litemesh/role.py) and [Port](https://github.com/goncalorafaria/litemesh/blob/main/litemesh/episode.py) |
+| Which agents exist and what they can call | [SearchMesh](https://github.com/goncalorafaria/litemesh/blob/main/examples/agent_search/mesh.py), [TerminalMesh](https://github.com/goncalorafaria/litemesh/blob/main/examples/agent_terminal/mesh.py), [TerminalSpawnMesh](https://github.com/goncalorafaria/litemesh/blob/main/tmax-subagent-async-spawn/src/mesh.py) |
+| Initial conversation and per-agent subscriptions | [Role](https://github.com/goncalorafaria/litemesh/blob/main/litemesh/role.py) and [Port](https://github.com/goncalorafaria/litemesh/blob/main/litemesh/mesh.py) |
 | How children join a running team | [Spawn](https://github.com/goncalorafaria/litemesh/blob/main/litemesh/coop/spawn.py) and [Runner.schedule](https://github.com/goncalorafaria/litemesh/blob/main/litemesh/runner.py) |
 | Model requests and gVLLM grouping | [Inference adapters](https://github.com/goncalorafaria/litemesh/blob/main/litemesh/inference.py) |
 | Token, tool, time and compute limits | [BudgetLedger](https://github.com/goncalorafaria/litemesh/blob/main/litemesh/budget.py) |

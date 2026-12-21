@@ -2,7 +2,7 @@ import asyncio
 from unittest import IsolatedAsyncioTestCase
 
 from agent_search.mesh import search_team
-from litemesh import MemoryStore, MeshEpisode, Messaging, Port, ToolBudget
+from litemesh import MemoryStore, Mesh, Messaging, Port, ToolBudget
 from litemesh.misc.search import Search
 
 
@@ -14,7 +14,7 @@ class MeteredCalls(IsolatedAsyncioTestCase):
 
     async def team(self, budgets):
         self.started = []
-        team = await MeshEpisode.fixed(
+        team = await Mesh.fixed(
             [Port(name="a"), Port(name="b")],
             Search(self),
             Messaging(MemoryStore()),

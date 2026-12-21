@@ -10,7 +10,7 @@ from .plugin import Plugin
 from .watchers import Watch
 
 if TYPE_CHECKING:
-    from .episode import MeshEpisode
+    from .mesh import Mesh
 
 
 @dataclass(frozen=True)
@@ -23,7 +23,7 @@ class Push:
 class Dispatcher:
     """Each caller has its own queue so a parked wait never blocks other agents."""
 
-    def __init__(self, mesh: "MeshEpisode"):
+    def __init__(self, mesh: "Mesh"):
         self.mesh = mesh
         self.links: list[tuple[Watch, Plugin]] = []
         self._pending = {}
@@ -85,7 +85,7 @@ class Dispatcher:
             del self._pending[task]
 
     async def _route_to_ports(self, push):
-        # The shared store can also contain ports registered by a different MeshEpisode client.
+        # The shared store can also contain ports registered by a different Mesh client.
         mesh = self.mesh
         for name, rules in (await mesh.store.subscriptions()).items():
             if push.recipients is not None and name not in push.recipients:

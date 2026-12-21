@@ -16,7 +16,7 @@ from agent_search.environment import (
     SearchTask,
     search_team,
 )
-from agent_search.mesh import SearchEpisode
+from agent_search.mesh import SearchMesh
 from agent_search.metrics import SearchMetrics
 from litemesh import MemoryStore
 from litemesh.names import public_agent_names
@@ -134,7 +134,7 @@ class SearchTests(IsolatedAsyncioTestCase):
                 }
             },
         )
-        team = SearchEpisode(config, self.storage)
+        team = SearchMesh(config, self.storage)
         self.addAsyncCleanup(team.close)
         peers = await team.create_agents(SearchTask(SearchData(idx=0, row=self.row)))
         self.assertIn("entire team shares 2", str(peers[0].messages))
@@ -200,7 +200,7 @@ class SearchTests(IsolatedAsyncioTestCase):
 
     async def test_mesh_submission_is_independent_of_metrics(self):
         config = SearchEnvConfig(taskset={"id": "agent_search", "dataset": "/unused"})
-        team = SearchEpisode(config, MemoryStore())
+        team = SearchMesh(config, MemoryStore())
         self.addAsyncCleanup(team.close)
         peers = await team.create_agents(SearchTask(SearchData(idx=0, row=self.row)))
         self.assertEqual(

@@ -8,7 +8,7 @@ import verifiers.v1 as vf
 from litemesh.inference import Backend
 from litemesh.runner import Runner
 
-from .mesh import TerminalSpawnEpisode
+from .mesh import TerminalSpawnMesh
 from .model import ChatCompletionModel
 
 
@@ -84,7 +84,7 @@ class DirectSpawnRunner:
     """Compatibility API for existing scripted rollouts."""
 
     def __init__(self, config, model, terminal, *, store=None, budgets=None):
-        self.mesh = TerminalSpawnEpisode(terminal, config, store=store, budgets=budgets)
+        self.mesh = TerminalSpawnMesh(terminal, config, store=store, budgets=budgets)
         self.runner = Runner(self.mesh, DirectTurns(model))
 
     @property

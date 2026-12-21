@@ -1,14 +1,11 @@
 """Search peers, their prompt identities and their shared plugins."""
 
-from contextlib import asynccontextmanager
-
 from literegistry_tool_client import WebTerminalExecutionClient
 
 from litemesh import (
     AllSubmissions,
     MemoryStore,
     Mesh,
-    MeshEpisode,
     Messaging,
     Role,
     Submissions,
@@ -24,7 +21,7 @@ from .metrics import SearchMetrics
 from .resources import prompt_templates, user_prompt_suffix
 
 
-class SearchEpisode(MeshEpisode):
+class SearchMesh(Mesh):
     def __init__(
         self,
         config,
@@ -83,7 +80,7 @@ class SearchEpisode(MeshEpisode):
 
     def prepare(self, row):
         if self.agents:
-            raise RuntimeError("Create a fresh episode for each task")
+            raise RuntimeError("Create a fresh mesh for each task")
         self.row = row
         search, fetch, terminal = self.clients.for_row(row)
         self.search.client = search
@@ -151,34 +148,9 @@ class SearchEpisode(MeshEpisode):
         return rules + "\n" + formats["harness_directives"]
 
 
-class SearchMesh(Mesh):
-    """Reuse the HTTP pool and immutable formats for every search task."""
-
-    def __init__(self, config, *, store_factory=MemoryStore):
-        super().__init__(config, store_factory=store_factory)
-        self.clients = SearchClients()
-        self.templates = prompt_templates()
-
-    @asynccontextmanager
-    async def launch(self, task):
-        question = task.data.row.get("question")
-        if not isinstance(question, str) or not question.strip():
-            raise ValueError("Task question must be nonempty")
-        async with SearchEpisode(
-            self.config,
-            self.store_factory(),
-            clients=self.clients,
-            templates=self.templates,
-        ) as episode:
-            await episode.create_agents(task)
-            yield episode
-
-
 async def search_team(row, names, *, store=None, budgets=None):
     """Register peers for tool-only replays without model prompts."""
-    mesh = SearchEpisode(
-        None, MemoryStore() if store is None else store, budgets=budgets
-    )
+    mesh = SearchMesh(None, MemoryStore() if store is None else store, budgets=budgets)
     try:
         mesh.prepare(row)
         for name in names:

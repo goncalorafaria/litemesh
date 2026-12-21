@@ -32,6 +32,7 @@ nav:
   - Rollout lifecycle: rollouts.md
   - Events and waits: events.md
   - Writing plugins: plugins.md
+  - VMAX judge: vmax.md
   - Running on Beaker: https://github.com/goncalorafaria/litemesh#run-on-beaker
 plugins:
   - search

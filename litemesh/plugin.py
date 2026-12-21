@@ -7,7 +7,7 @@ from .schemas import check_inputs, load_tool
 from .watchers import Watch
 
 if TYPE_CHECKING:
-    from .episode import MeshEpisode
+    from .mesh import Mesh
 
 
 def tool(method):
@@ -38,7 +38,7 @@ class Plugin:
     watch_by_default = False
     private_events = False
 
-    async def on_finish(self, mesh: "MeshEpisode", name, parent, report):
+    async def on_finish(self, mesh: "Mesh", name, parent, report):
         """Observe an agent leaving before its inbox closes."""
 
     async def close(self):
@@ -48,11 +48,11 @@ class Plugin:
         return ()
 
     def on_call(
-        self, mesh: "MeshEpisode", name: str, tool: str, args: dict, result: dict
+        self, mesh: "Mesh", name: str, tool: str, args: dict, result: dict
     ) -> None:
         """Observe a completed tool call before notifications are attached."""
 
-    async def on_event(self, mesh: "MeshEpisode", event: dict) -> None:
+    async def on_event(self, mesh: "Mesh", event: dict) -> None:
         """Override only for plugins that react to matching pushes."""
 
     schema_package = __package__

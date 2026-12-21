@@ -3,16 +3,19 @@
 from __future__ import annotations
 
 import json
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, Literal
 
 import verifiers.v1 as vf
 from pydantic import Field
 
-from litemesh import Budget, MeshEnv
+from litemesh import Budget, MemoryStore, MeshEnv
 from litemesh.inference import Backend
 
+from .clients import SearchClients
 from .mesh import SearchMesh, search_team
+from .resources import prompt_templates
 from .rewards import reward_components
 from .search_judge import judge_team
 
@@ -87,11 +90,34 @@ class SearchEnvConfig(vf.EnvConfig):
 
 
 class SearchEnv(MeshEnv, vf.Env[SearchEnvConfig]):
-    mesh_type = SearchMesh
+    def __init__(self, config, *, store_factory=MemoryStore):
+        super().__init__(config, store_factory=store_factory)
+        self.clients = SearchClients()
+        self.templates = prompt_templates()
 
-    async def record_result(self, task, episode, result, group_id):
-        judgments = await judge_team(task.data.row, episode.names, result["answers"])
-        episode.metrics.record_traces(episode, judgments)
+    async def start(self):
+        await self.clients.open()
+
+    async def stop(self):
+        await self.clients.close()
+
+    @asynccontextmanager
+    async def create_mesh(self, task):
+        question = task.data.row.get("question")
+        if not isinstance(question, str) or not question.strip():
+            raise ValueError("Task question must be nonempty")
+        async with SearchMesh(
+            self.config,
+            self.store_factory(),
+            clients=self.clients,
+            templates=self.templates,
+        ) as mesh:
+            await mesh.create_agents(task)
+            yield mesh
+
+    async def record_result(self, task, mesh, result, group_id):
+        judgments = await judge_team(task.data.row, mesh.names, result["answers"])
+        mesh.metrics.record_traces(mesh, judgments)
 
     async def finalize(self, task: SearchTask, episode: vf.Episode) -> None:
         await self._finalize_team(task, episode)

@@ -6,12 +6,11 @@ from unittest import IsolatedAsyncioTestCase
 from unittest.mock import patch
 
 from agent_search.environment import SearchData, SearchEnv, SearchEnvConfig, SearchTask
-from agent_search.mesh import SearchMesh
+
 from litemesh import (
     Budget,
     MemoryStore,
     Mesh,
-    MeshEpisode,
     Messaging,
     Port,
     Role,
@@ -51,7 +50,7 @@ class RolloutTests(IsolatedAsyncioTestCase):
 
     async def test_spawn_is_an_ordinary_tool_with_fresh_ports(self):
         spawn = Spawn(role=worker, max_agents=3, max_depth=1)
-        self.mesh = MeshEpisode(plugins=[Messaging(MemoryStore()), spawn])
+        self.mesh = Mesh(plugins=[Messaging(MemoryStore()), spawn])
         self.addAsyncCleanup(self.mesh.close)
         await self.mesh.join("agent_1")
         self.mesh.schedule = self.schedule
@@ -77,7 +76,7 @@ class RolloutTests(IsolatedAsyncioTestCase):
     async def test_spawn_uses_only_the_configured_role(self):
         chat = Messaging(MemoryStore())
         spawn = Spawn(role=worker, max_agents=4, max_depth=3)
-        self.mesh = MeshEpisode(chat, spawn)
+        self.mesh = Mesh(chat, spawn)
         self.addAsyncCleanup(self.mesh.close)
         await self.mesh.join("lead")
         self.mesh.schedule = self.schedule
@@ -97,7 +96,7 @@ class RolloutTests(IsolatedAsyncioTestCase):
     async def test_registry_owns_fixed_and_spawned_agents(self):
         spawn = Spawn(role=worker, max_agents=3, max_depth=2, recursive=True)
         storage = MemoryStore()
-        mesh = MeshEpisode(plugins=[Messaging(storage), spawn], store=storage)
+        mesh = Mesh(plugins=[Messaging(storage), spawn], store=storage)
         self.addAsyncCleanup(mesh.close)
         root = await mesh.add_agent(Agent("agent_2", starting_messages=[], port=Port()))
         child = await spawn.create(mesh, "one", root)
@@ -123,7 +122,7 @@ class RolloutTests(IsolatedAsyncioTestCase):
             await spawn.create(mesh, "over limit", root)
 
     async def test_bad_registration_leaves_registry_and_inboxes_intact(self):
-        mesh = MeshEpisode()
+        mesh = Mesh()
         self.addAsyncCleanup(mesh.close)
         first = await mesh.add_agent(
             Agent("lead", starting_messages=[], port=Port(tools=[]))
@@ -140,13 +139,13 @@ class RolloutTests(IsolatedAsyncioTestCase):
         self.assertEqual(await mesh.store.active_members(), {"lead"})
         self.assertEqual(mesh.schemas("lead"), [])
 
-    async def test_shared_definition_isolates_messages_budgets_and_cleanup(self):
-        mesh = Mesh(plugins=[Messaging], budgets={"chat": Budget(1)})
-        async with mesh, mesh.launch() as first:
-            async with mesh.launch() as second:
-                for episode in (first, second):
-                    await episode.join("alice")
-                    await episode.join("bob")
+    async def test_fresh_mesh_isolates_messages_budgets_and_cleanup(self):
+        budgets = {"chat": Budget(1)}
+        async with Mesh(plugins=[Messaging], budgets=budgets) as first:
+            async with Mesh(plugins=[Messaging], budgets=budgets) as second:
+                for mesh in (first, second):
+                    await mesh.join("alice")
+                    await mesh.join("bob")
                 self.assertIsNot(first.plugins[0], second.plugins[0])
                 await first.dispatch(
                     "alice", "message", {"to": "bob", "text": "private"}
@@ -171,14 +170,14 @@ class RolloutTests(IsolatedAsyncioTestCase):
         env = SearchEnv(config)
         await env.start()
         self.addAsyncCleanup(env.stop)
-        session = env.mesh.clients.session
+        session = env.clients.session
         row = {
             "question": "test",
             "search_gateway_url": "http://unused",
             "search_model_path": "localsearch:one",
         }
         task = SearchTask(SearchData(idx=0, row=row))
-        async with env.mesh.launch(task) as a, env.mesh.launch(task) as b:
+        async with env.create_mesh(task) as a, env.create_mesh(task) as b:
             self.assertIsNot(a.messaging, b.messaging)
             self.assertIsNot(a.recorder, b.recorder)
             self.assertIsNot(a.agents, b.agents)
@@ -191,13 +190,11 @@ class RolloutTests(IsolatedAsyncioTestCase):
                 a.pages.client.fetch_client.fetch, b.pages.client.fetch_client.fetch
             )
             self.assertTrue(
-                all(c._http_session is session for c in env.mesh.clients.for_row(row))
+                all(c._http_session is session for c in env.clients.for_row(row))
             )
             self.assertIsNot(
                 a.search.client,
-                env.mesh.clients.for_row(
-                    dict(row, search_model_path="localsearch:two")
-                )[0],
+                env.clients.for_row(dict(row, search_model_path="localsearch:two"))[0],
             )
             self.assertIsNot(a.pages.assets, b.pages.assets)
             self.assertIsNot(a.budgets, b.budgets)
@@ -208,9 +205,9 @@ class RolloutTests(IsolatedAsyncioTestCase):
 
     async def test_search_templates_preloaded_without_caching_questions(self):
         config = SearchEnvConfig(taskset={"id": "agent_search", "dataset": "/unused"})
-        mesh = SearchMesh(config)
-        await mesh.open()
-        self.addAsyncCleanup(mesh.close)
+        env = SearchEnv(config)
+        await env.start()
+        self.addAsyncCleanup(env.stop)
         with (
             patch(
                 "agent_search.mesh.prompt_templates",
@@ -223,19 +220,19 @@ class RolloutTests(IsolatedAsyncioTestCase):
         ):
             for question in ["a {raw}", "b {other}"]:
                 row = {"question": question, "search_gateway_url": "http://unused"}
-                async with mesh.launch(
+                async with env.create_mesh(
                     SearchTask(SearchData(idx=0, row=row))
-                ) as episode:
+                ) as mesh:
                     self.assertEqual(
                         [
                             agent.messages[1]["content"]
-                            for agent in episode.agents.values()
+                            for agent in mesh.agents.values()
                         ],
                         [question] * 4,
                     )
 
     async def test_timeout_cancels_tool(self):
-        mesh = MeshEpisode(
+        mesh = Mesh(
             SlowTool(),
             Messaging(MemoryStore()),
             budgets={"time": Budget(0.03, resource="seconds")},
@@ -255,7 +252,7 @@ class RolloutTests(IsolatedAsyncioTestCase):
         return []
 
     async def test_model_and_tools_share_compute(self):
-        mesh = MeshEpisode(
+        mesh = Mesh(
             plugins=[Messaging(MemoryStore())],
             budgets={
                 "work": Budget(
@@ -280,7 +277,7 @@ class RolloutTests(IsolatedAsyncioTestCase):
         self.assertEqual(ledger.reserved, 0)
 
     async def test_concurrent_token_reservations_are_settled(self):
-        mesh = MeshEpisode(budgets={"shared": Budget(3, resource="output_tokens")})
+        mesh = Mesh(budgets={"shared": Budget(3, resource="output_tokens")})
         self.addAsyncCleanup(mesh.close)
         ledger = mesh.budgets
         ledger.configure(

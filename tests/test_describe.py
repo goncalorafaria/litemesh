@@ -1,13 +1,13 @@
 from unittest import IsolatedAsyncioTestCase
 
 from tmax_async_spawn.direct_runner import RunnerConfig
-from tmax_async_spawn.mesh import TerminalSpawnEpisode
+from tmax_async_spawn.mesh import TerminalSpawnMesh
 
 from litemesh import (
     Agent,
     Budget,
     MemoryStore,
-    MeshEpisode,
+    Mesh,
     Messaging,
     Notifications,
     Port,
@@ -19,7 +19,7 @@ class MeshDescriptionTests(IsolatedAsyncioTestCase):
     async def test_describe_does_not_run_tools_or_expose_prompts(self):
         storage = MemoryStore()
         messaging = Messaging(storage)
-        mesh = MeshEpisode(
+        mesh = Mesh(
             plugins=[messaging],
             store=storage,
             budgets={
@@ -55,7 +55,7 @@ class MeshDescriptionTests(IsolatedAsyncioTestCase):
         self.assertEqual(mesh.recorder.snapshot(), [])
 
     async def test_description_reflects_new_children_and_depth_permissions(self):
-        mesh = TerminalSpawnEpisode(
+        mesh = TerminalSpawnMesh(
             None,
             RunnerConfig("test", terminal_mode="bash", spawn_mode="sync", max_depth=1),
         )

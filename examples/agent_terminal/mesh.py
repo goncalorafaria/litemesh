@@ -4,19 +4,17 @@ from functools import cache
 from importlib.resources import files
 
 from tmax_async_spawn.commands import Commands
-from tmax_async_spawn.terminal import PodmanFleet
 from tmax_async_spawn.terminal_actions import run_bash
 
 from litemesh import (
     FirstSubmission,
     MemoryStore,
-    MeshEpisode,
+    Mesh,
     Messaging,
     Plugin,
     Role,
     tool,
 )
-from litemesh.misc.sandbox import SandboxMesh
 from litemesh.names import team_names
 from litemesh.schemas import load_tool
 
@@ -57,7 +55,7 @@ class TeamSubmit(Plugin):
         return {"submitted": True, "submitted_by": name}
 
 
-class TerminalEpisode(MeshEpisode):
+class TerminalMesh(Mesh):
     def __init__(
         self, terminal, config, *, prompts=None, store=None, budgets=None, recorder=None
     ):
@@ -118,12 +116,3 @@ class TerminalEpisode(MeshEpisode):
     @property
     def submitted_by(self):
         return self.outcome.submitted_by if self.outcome else None
-
-
-class TerminalMesh(SandboxMesh):
-    sandbox_type = PodmanFleet
-    episode_type = TerminalEpisode
-
-    def __init__(self, config, *, store_factory=MemoryStore):
-        super().__init__(config, store_factory=store_factory)
-        self.prompts = peer_prompt()

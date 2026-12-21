@@ -4,9 +4,10 @@ from unittest import IsolatedAsyncioTestCase
 from unittest.mock import AsyncMock
 
 from agent_search.environment import SearchEnvConfig
-from agent_search.mesh import SearchEpisode
+from agent_search.mesh import SearchMesh
 from agent_terminal.environment import TerminalEnvConfig
-from agent_terminal.mesh import TerminalEpisode
+from agent_terminal.mesh import TerminalMesh
+
 from litemesh import MemoryStore
 
 
@@ -20,7 +21,7 @@ class PeerTests(IsolatedAsyncioTestCase):
             max_tool_calls=None,
             max_output_tokens_per_agent=1024,
         )
-        self.team = TerminalEpisode(AsyncMock(), config)
+        self.team = TerminalMesh(AsyncMock(), config)
         self.addAsyncCleanup(self.team.store.close)
         for name in ("alice", "bob", "carol", "dan"):
             await self.team.add_agent(
@@ -54,10 +55,10 @@ class PeerTests(IsolatedAsyncioTestCase):
                 }
             )
         )
-        terminal = TerminalEpisode(
+        terminal = TerminalMesh(
             AsyncMock(), TerminalEnvConfig(podman_registry="http://unused")
         )
-        search = SearchEpisode(
+        search = SearchMesh(
             SearchEnvConfig(taskset={"id": "agent_search", "dataset": "/unused"}),
             MemoryStore(),
         )

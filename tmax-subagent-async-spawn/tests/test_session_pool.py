@@ -82,11 +82,11 @@ class PoolTest(unittest.IsolatedAsyncioTestCase):
             with patch(
                 "tmax_async_spawn.task_workspace.private_bundle", return_value=""
             ):
-                async with env.mesh.launch(task("a")) as first:
+                async with env.create_mesh(task("a")) as first:
                     a = first.terminal
-                    async with env.mesh.launch(task("b")) as second:
+                    async with env.create_mesh(task("b")) as second:
                         b = second.terminal
-                        self.assertIs(env.mesh.clients, fleet)
+                        self.assertIs(env.podman, fleet)
                         self.assertIsNot(first.commands.store, second.commands.store)
                         self.assertIsNot(first.store, second.store)
                         self.assertIsNot(

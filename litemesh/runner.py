@@ -11,8 +11,8 @@ from .agent import Agent
 class Runner:
     """Run initial agents together and schedule additional agents on demand."""
 
-    def __init__(self, episode, model, *, trace_key=None):
-        self.episode = episode
+    def __init__(self, mesh, model, *, trace_key=None):
+        self.mesh = mesh
         self.model = model
         self.trace_key = trace_key
         self.tasks = asyncio.TaskGroup()
@@ -25,24 +25,24 @@ class Runner:
             raise RuntimeError("Create one runner per rollout")
         self.started = True
         try:
-            agents = tuple(self.episode.agents.values() if agents is None else agents)
+            agents = tuple(self.mesh.agents.values() if agents is None else agents)
             names = {agent.id for agent in agents}
             if (
                 not names
                 or len(names) != len(agents)
-                or names != self.episode.agents.keys()
-                or any(self.episode.agents[a.id] is not a for a in agents)
+                or names != self.mesh.agents.keys()
+                or any(self.mesh.agents[a.id] is not a for a in agents)
             ):
                 raise ValueError("Provide exactly one agent for each registered agent")
             async with self.tasks:
                 # TaskGroup also waits for children added while roots are running.
-                self.episode.schedule = self.schedule
+                self.mesh.schedule = self.schedule
                 jobs = [
                     self.tasks.create_task(self.run_agent(agent)) for agent in agents
                 ]
             return [job.result() for job in jobs]
         finally:
-            self.episode.schedule = None
+            self.mesh.schedule = None
 
     async def schedule(self, agent, *, inline):
         if inline:
@@ -53,14 +53,14 @@ class Runner:
         return {"agent_id": agent.id}
 
     async def run_agent(self, agent: Agent, *, inline=False):
-        self.episode.recorder.record(
+        self.mesh.recorder.record(
             "agent_started", agent=agent.id, parent=agent.parent_id
         )
         pending = []
         try:
             async with (
-                self.model.open(agent, self.episode.schemas(agent.id)) as connection,
-                self.episode.budgets.track(agent),
+                self.model.open(agent, self.mesh.schemas(agent.id)) as connection,
+                self.mesh.budgets.track(agent),
             ):
                 pending = await self.run_turns(agent, connection)
         except asyncio.CancelledError:
@@ -72,13 +72,13 @@ class Runner:
                 raise
         finally:
             report = agent.report()
-            self.episode.recorder.record("agent_finished", **report)
+            self.mesh.recorder.record("agent_finished", **report)
 
-        agent.save_trace(self.episode.budgets, self.trace_key, pending)
+        agent.save_trace(self.mesh.budgets, self.trace_key, pending)
         parent = None if inline else agent.parent_id
         if not agent.team_submitted():
-            await self.episode.finish(agent.id, parent, report)
-        if self.episode.outcome is not None:
+            await self.mesh.finish(agent.id, parent, report)
+        if self.mesh.outcome is not None:
             for worker, child in self.workers.items():
                 if (
                     child.status in {"cancelled", "team_submitted"}
@@ -92,8 +92,8 @@ class Runner:
         while agent.is_running():
             # The adapter opens with the agent history. Later turns receive tool results.
             with agent.time_model_call():
-                calls = await self.episode.budgets.turn(
-                    agent, self.model, connection, pending, len(self.episode.agents)
+                calls = await self.mesh.budgets.turn(
+                    agent, self.model, connection, pending, len(self.mesh.agents)
                 )
             pending = []
             # Plain text ends this agent without submitting or stopping its peers.
@@ -101,23 +101,39 @@ class Runner:
                 if agent.is_running():
                     agent.finish("missing_submit")
                 else:
-                    self.episode.recorder.record("agent_terminated", agent=agent.id)
+                    self.mesh.recorder.record("agent_terminated", agent=agent.id)
                 break
 
-            # A teammate or an earlier call in this turn may have sealed the task.
-            for call in calls:
-                with agent.time_tool_call():
-                    result = await self.handle_call(agent, call)
-                pending.append(
-                    vf.ToolMessage(
-                        tool_call_id=call.id,
-                        name=call.name,
-                        content=json.dumps(result, ensure_ascii=False),
-                    )
+            if not self.mesh.accept_batch(agent, calls):
+                agent.finish("invalid_tool_batch")
+                break
+
+            results = await self.run_batch(agent, calls)
+            pending = [
+                vf.ToolMessage(
+                    tool_call_id=call.id,
+                    name=call.name,
+                    content=self.mesh.render_result(call.name, result),
                 )
+                for call, result in zip(calls, results, strict=True)
+            ]
             self.model.record_results(agent, pending)
 
         return pending
+
+    async def run_batch(self, agent, calls):
+        # Only explicitly independent tools may overlap. Preserve model call order.
+        if len(calls) > 1 and all(c.name in self.mesh.parallel_tools for c in calls):
+            async with asyncio.TaskGroup() as group:
+                jobs = [
+                    group.create_task(self.timed_call(agent, call)) for call in calls
+                ]
+            return [job.result() for job in jobs]
+        return [await self.timed_call(agent, call) for call in calls]
+
+    async def timed_call(self, agent, call):
+        with agent.time_tool_call():
+            return await self.handle_call(agent, call)
 
     async def handle_call(self, agent, call):
         if not agent.is_running():
@@ -130,7 +146,7 @@ class Runner:
             args = json.loads(call.arguments)
             if not isinstance(args, dict):
                 raise TypeError("Tool arguments must be an object")
-            result = await self.episode.execute(agent.id, call.name, args)
+            result = await self.mesh.execute(agent.id, call.name, args)
         except (ValueError, TypeError) as error:
             result = {"error": str(error)}
-        return await self.episode.tool_result(agent.id, call.name, result)
+        return await self.mesh.tool_result(agent.id, call.name, result)

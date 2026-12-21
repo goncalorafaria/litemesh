@@ -12,7 +12,11 @@ Use Python 3.12.
 python -m pip install litemesh
 ```
 
-## Try a local episode
+## Upgrading from 0.1.1
+
+This release removes `MeshEpisode` and `mesh.launch()`. Use `Mesh` directly for a single run. For a Verifiers task, use `async with env.create_mesh(task) as mesh`. Environments reuse clients and templates across runs.
+
+## Try a local mesh
 
 This example runs without a model or container.
 
@@ -24,12 +28,11 @@ from litemesh import Mesh, Messaging
 
 async def main():
     async with Mesh(plugins=[Messaging]) as mesh:
-        async with mesh.launch() as episode:
-            await episode.join("lead")
-            await episode.join("worker")
-            await episode.dispatch("worker", "message", {"to": "lead", "text": "Ready"})
-            inbox = await episode.dispatch("lead", "read_messages", {})
-            print(inbox["messages"][0]["text"])
+        await mesh.join("lead")
+        await mesh.join("worker")
+        await mesh.dispatch("worker", "message", {"to": "lead", "text": "Ready"})
+        inbox = await mesh.dispatch("lead", "read_messages", {})
+        print(inbox["messages"][0]["text"])
 
 
 asyncio.run(main())

@@ -7,10 +7,10 @@ from unittest import IsolatedAsyncioTestCase
 from unittest.mock import patch
 
 from tmax_async_spawn.basic_inference_demo import collection_env
-from tmax_async_spawn.mesh import TerminalSpawnEpisode
+from tmax_async_spawn.mesh import TerminalSpawnMesh
 from tmax_subagent_async.run_config import read_config
 
-from litemesh import MemoryStore, Mesh, MeshEnv, MeshEpisode, Messaging, Plugin, tool
+from litemesh import MemoryStore, Mesh, MeshEnv, Messaging, Plugin, tool
 from litemesh.schemas import load_tool
 
 
@@ -52,8 +52,8 @@ class ToolTests(IsolatedAsyncioTestCase):
         )
         env = collection_env(read_config(path))
         async with (
-            TerminalSpawnEpisode(None, env.config) as mesh,
-            MeshEpisode(Messaging(MemoryStore())) as baseline,
+            TerminalSpawnMesh(None, env.config) as mesh,
+            Mesh(Messaging(MemoryStore())) as baseline,
         ):
             leader = await mesh.create_leader("Review")
             child = await mesh.spawning.create(mesh, "Test", leader)
@@ -76,7 +76,7 @@ class ToolTests(IsolatedAsyncioTestCase):
         del fn["parameters"]["properties"]["to"]
         fn["parameters"]["required"] = ["text"]
         paths = {"notes": {"annotate": self.save("note.json", schema)}}
-        async with MeshEpisode(Notes(), tool_schemas=paths) as mesh:
+        async with Mesh(Notes(), tool_schemas=paths) as mesh:
             await mesh.join("alice")
             self.assertEqual(
                 await mesh.dispatch("alice", "annotate", {"text": "OK"}),
@@ -100,15 +100,13 @@ class ToolTests(IsolatedAsyncioTestCase):
                     "type": "string"
                 }
             paths = {"messaging": {"message": self.save(key, schema)}}
-            async with MeshEpisode(
-                Messaging(MemoryStore()), tool_schemas=paths
-            ) as mesh:
+            async with Mesh(Messaging(MemoryStore()), tool_schemas=paths) as mesh:
                 with self.assertRaisesRegex(ValueError, "message"):
                     await mesh.join("alice")
                 self.assertFalse(mesh.agents)
 
 
-class ProbeEpisode(MeshEpisode):
+class ProbeMesh(Mesh):
     def __init__(self, config, storage):
         super().__init__(store=storage)
         self.log = config.log
@@ -126,20 +124,15 @@ class ProbeEpisode(MeshEpisode):
         await super().close()
 
 
-class ProbeMesh(Mesh):
-    @asynccontextmanager
-    async def launch(self, task):
-        async with ProbeEpisode(self.config, self.store_factory()) as episode:
-            await episode.create_agents(task)
-            yield episode
-
-
 class ProbeEnv(MeshEnv):
-    mesh_type = ProbeMesh
-
     def __init__(self):
         self.config = SimpleNamespace(inference_backend="openai", log=[])
-        self.mesh = self.mesh_type(self.config)
+
+    @asynccontextmanager
+    async def create_mesh(self, task):
+        async with ProbeMesh(self.config, MemoryStore()) as mesh:
+            await mesh.create_agents(task)
+            yield mesh
 
     async def record_result(self, task, mesh, result, group_id):
         self.config.log.append(result)

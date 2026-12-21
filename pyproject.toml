@@ -36,10 +36,16 @@ tmax-infer = "tmax_subagent_async.basic_inference_demo:cli"
 fallback_version = "0.0.0+local"
 
 [tool.setuptools]
-packages = ["litemesh", "litemesh.coop", "litemesh.io", "litemesh.storage", "litemesh.libraries", "litemesh.misc", "agent_search", "agent_terminal", "tmax_subagent_async", "tmax_subagent_async.environments", "tmax_async_spawn"]
-package-dir = {tmax_subagent_async = "true-multiagent/src", tmax_async_spawn = "tmax-subagent-async-spawn/src"}
+packages = ["litemesh", "litemesh.coop", "litemesh.io", "litemesh.storage", "litemesh.libraries", "litemesh.misc", "agent_search", "vmax", "agent_terminal", "tmax_subagent_async", "tmax_subagent_async.environments", "tmax_async_spawn"]
+[tool.setuptools.package-dir]
+agent_search = "examples/agent_search"
+agent_terminal = "examples/agent_terminal"
+vmax = "examples/vmax"
+tmax_subagent_async = "true-multiagent/src"
+tmax_async_spawn = "tmax-subagent-async-spawn/src"
 
 [tool.setuptools.package-data]
+vmax = ["prompt.json"]
 litemesh = ["tools/*.json"]
 "agent_search" = ["prompts/*.txt"]
 agent_terminal = ["prompts/*.txt"]
