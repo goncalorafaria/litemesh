@@ -134,6 +134,9 @@ class VMaxEnv(MeshEnv, vf.Env[VMaxConfig]):
         self.terminal = create_terminal(config)
         self.template = load_template(config.prompt_template_path)
 
+    def bind_gateway(self, gateway):
+        self.terminal = create_terminal(self.config, gateway=gateway)
+
     @asynccontextmanager
     async def create_mesh(self, task):
         async with VMaxMesh(

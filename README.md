@@ -332,11 +332,11 @@ The [Verifiers environment](examples/agent_search/environment.py), [gateway clie
 
 Run the [four-agent example](examples/search_team.py) from the checkout with the project dependencies installed. Each JSONL row needs a `question`. For grading, include `answer` and `"search_judge": {"model": "your-judge-model", "service": "judge"}`. Use a PrimeBeaker gateway with `/judge` enabled at the same base URL as `/search` and `/terminal`. The gateway selects the JudgeAPI worker pool using `service` (default `judge`).
 
-For judge gateway failover, set `SearchEnvConfig.judge_registry` (the CLI reads `search_judge.registry` from the selected row) to a head such as `head+sqlite:///path/to/head.sqlite3` that publishes a `gateway` endpoint with `/health` and `/judge`. The environment resolves the gateway at startup, reuses it across rollouts and refreshes it once on connection failure, timeout or HTTP 502/503/504. Without a registry, grading uses the fixed `search_gateway_url`. Set `SEARCH_MODEL_API_KEY` for the model endpoint.
+Set `SearchEnvConfig.gateway_registry` to a head such as `head+sqlite:///path/to/head.sqlite3` that publishes a healthy `gateway` endpoint. Search, page fetches, terminal commands and grading share one startup lookup. A connection failure, timeout or HTTP 502/503/504 triggers a shared refresh and one retry. For a fixed gateway, pass `--search_gateway_url` instead. Set `SEARCH_MODEL_API_KEY` for the model endpoint.
 
 ```bash
 python -m examples.search_team --input_path questions.jsonl --index 0 \
-  --model "$MODEL" --model_url "$MODEL_URL" --search_gateway_url "$GATEWAY_URL"
+  --model "$MODEL" --model_url "$MODEL_URL" --gateway_registry "$HEAD_REGISTRY"
 ```
 
 `messaging.watch_broadcast()` follows the `all` forum. Adding `messaging.watch_broadcast(tag="general")` lets the team send `message(to="all", tag="general", text=...)`. Tags filter notifications and waits. Broadcasts remain readable by every teammate.

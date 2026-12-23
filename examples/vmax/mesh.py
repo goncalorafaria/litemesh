@@ -163,12 +163,16 @@ class VMaxMesh(Mesh):
         }
 
 
-def create_terminal(config):
-    gateway = config.tool_server_url.rstrip("/")
+def create_terminal(config, *, gateway=None):
+    url = config.tool_server_url.rstrip("/")
     return WebTerminalExecutionClient(
-        TerminalExecutionClient(gateway + "/terminal", truncation=2000),
+        TerminalExecutionClient(
+            server_url=url + "/terminal",
+            gateway=gateway, truncation=2000,
+        ),
         FetchClient(
-            local_search_server_url=gateway + "/search",
+            gateway=gateway,
+            local_search_server_url=None if gateway else url + "/search",
             local_search_model_path=config.local_search_model_path,
         ),
     )
