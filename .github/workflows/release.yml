@@ -49,7 +49,7 @@ jobs:
         run: |
           python -m pip install dist/litemesh-${{ matrix.version }}-*.whl pytest
           cd "$RUNNER_TEMP"
-          PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python -m pytest -q "$GITHUB_WORKSPACE/tests" "$GITHUB_WORKSPACE/tmax-subagent-async-spawn/tests"
+          PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python -m pytest -q "$GITHUB_WORKSPACE/tests"
       - uses: actions/upload-artifact@v4
         with:
           name: distributions-${{ matrix.version }}

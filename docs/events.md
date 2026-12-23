@@ -29,7 +29,7 @@ A wait can narrow the configured filters. It cannot expand them. A watcher contr
 
 ## Follow one streaming command
 
-1. The caller invokes `bash_start`. [Commands](https://github.com/goncalorafaria/litemesh/blob/main/tmax-subagent-async-spawn/src/commands.py) returns a command ID, marks pending work and starts a background reader.
+1. The caller invokes `bash_start`. [Commands](https://github.com/goncalorafaria/litemesh/blob/main/examples/agent_terminal_spawn/commands.py) returns a command ID, marks pending work and starts a background reader.
 2. The reader appends output to a shared buffer and publishes `command_output` with the command ID, owner and cumulative character count. Token counts are included when a tokenizer is configured.
 3. A matching wait can return on the first output. To wait only for completion, request `events=["command_finished"]` with the command ID as `resource_id`.
 4. Completion publishes `command_finished` with the exit status and final counts. It supersedes progress for subscribers watching both events.

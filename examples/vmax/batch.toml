@@ -1,0 +1,14 @@
+model = "served-model"
+model_url = "http://127.0.0.1:8000/v1"
+output_dir = "runs/vmax"
+processes = 2
+concurrency = 8
+timeout_seconds = 1800
+
+[env]
+id = "vmax"
+tool_server_url = "http://127.0.0.1:1213"
+
+[env.taskset]
+id = "vmax"
+dataset = "rubrics.jsonl"

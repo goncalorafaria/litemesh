@@ -28,6 +28,7 @@ dev = ["pytest>=8", "ruff"]
 primebeaker = ["primebeaker>=0.4.0"]
 
 [project.scripts]
+litemesh-infer = "litemesh.infer:cli"
 tmax-async-spawn = "tmax_async_spawn.basic_inference_demo:cli"
 tmax-sync = "tmax_async_spawn.sync:cli"
 tmax-infer = "tmax_subagent_async.basic_inference_demo:cli"
@@ -41,8 +42,8 @@ packages = ["litemesh", "litemesh.coop", "litemesh.io", "litemesh.storage", "lit
 agent_search = "examples/agent_search"
 agent_terminal = "examples/agent_terminal"
 vmax = "examples/vmax"
-tmax_subagent_async = "true-multiagent/src"
-tmax_async_spawn = "tmax-subagent-async-spawn/src"
+tmax_subagent_async = "examples/tmax_subagent_async"
+tmax_async_spawn = "examples/agent_terminal_spawn"
 
 [tool.setuptools.package-data]
 vmax = ["prompt.json"]

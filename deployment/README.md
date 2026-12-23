@@ -25,4 +25,4 @@ docker build --build-arg ENGINE_BASE=tmax-gvllm-base -f deployment/engine.Docker
 
 **2. Submit the experiments.** The [main README](../README.md#run-on-beaker) shows the direct `beaker experiment create` commands for the [fleet](specs/fleet.json), [optional model engine](specs/engine.json), and [collector](specs/collector.json). The fleet and collector use the same Weka-backed head registry.
 
-For gvLLM, use the gvLLM image in `engine.json`, change its backend argument to `--backend=gvllm`, and use [example-gvllm.toml](../synthetic-data/example-gvllm.toml) for collection. Match the engine’s alias and registry to the run TOML. Set the checkpoint, context length, and tool parser for the model you serve.
+For gvLLM, use the gvLLM image in `engine.json`, change its backend argument to `--backend=gvllm`, and use [example-gvllm.toml](../examples/collection/example-gvllm.toml) for collection. Match the engine’s alias and registry to the run TOML. Set the checkpoint, context length, and tool parser for the model you serve.

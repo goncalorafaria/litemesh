@@ -18,7 +18,7 @@ If the fleet already exists, skip setup and use its head. The vLLM engines must 
 
 ## 2. Choose the tasks, description, and hints
 
-Copy [example-gvllm.toml](example-gvllm.toml) for group scheduling or [example-openai.toml](example-openai.toml) for a standard OpenAI-compatible vLLM engine to `run.toml` in this directory. Set `head` to the full `head+sqlite://...` locator, `model` to the registered name, and `input_path` to the prepared task JSONL. Each input row supplies the task ID, user question, container image and verifier archive. The example requests 10,000 rollouts with 256 concurrent teams.
+Copy [example-gvllm.toml](../examples/collection/example-gvllm.toml) for group scheduling or [example-openai.toml](../examples/collection/example-openai.toml) for a standard OpenAI-compatible vLLM engine to `run.toml` in this directory. Copy the accompanying `../examples/collection/hints` directory alongside it. Set `head` to the full `head+sqlite://...` locator, `model` to the registered name, and `input_path` to the prepared task JSONL. Each input row supplies the task ID, user question, container image and verifier archive. The example requests 10,000 rollouts with 256 concurrent teams.
 
 | Change | Where |
 | --- | --- |
@@ -50,8 +50,8 @@ Follow `tail -f "$output/collection.log"` for probe outcomes, slot starts, saves
 Use `tblite.toml` for the 96 prepared TBLite tasks from the checkpoint eval. Use `terminal-bench-2.1.toml` for the 20-task software and data subset listed in `prepare_tb21.py`. Both presets use the same collector as training-data generation. They set `rollouts_per_task = 5`, `concurrency = 256`, and empty organization hints. For a fixed total across tasks, use `rollouts` in place of `rollouts_per_task`. Set `inference_backend` to `"openai"` or `"gvllm"` and set the shared head and registered model before collection. Each preset has its own output directory when running the examples below.
 
 ```bash
-python collect.py --config tblite.toml --output /weka/example/records/tblite-spawn-eval
-python collect.py --config terminal-bench-2.1.toml --output /weka/example/records/tb21-spawn-eval
+python collect.py --config ../examples/collection/tblite.toml --output /weka/example/records/tblite-spawn-eval
+python collect.py --config ../examples/collection/terminal-bench-2.1.toml --output /weka/example/records/tb21-spawn-eval
 ```
 
 The Terminal-Bench manifest and verifier archive are prepared on Weka. To rebuild from the official source:
@@ -62,6 +62,6 @@ git -C terminal-bench-2-1 checkout 12b7565679ce5006230b820666353673a133db93
 python prepare_tb21.py --checkout terminal-bench-2-1 --output /weka/example/records/tmax-async-spawn-terminal-bench-2.1
 ```
 
-Collection serves one Verifiers environment per invocation. Preflight and rollouts share the Podman HTTP pool. Each preflight or team opens and closes its own container session. The evaluation and training entry points both use the [spawn environment loader](../tmax-subagent-async-spawn/README.md#load-the-verifiers-environment).
+Collection serves one Verifiers environment per invocation. Preflight and rollouts share the Podman HTTP pool. Each preflight or team opens and closes its own container session. The evaluation and training entry points both use the [spawn environment loader](../examples/agent_terminal_spawn/README.md#load-the-verifiers-environment).
 
 For Beaker images, GPU serving replicas and the CPU collector job, see [the deployment guide](../deployment/README.md).
