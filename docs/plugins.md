@@ -55,7 +55,7 @@ Save this as `run.toml`. The group is the lowercase plugin class name. The key i
 save_note = "save_note.json"
 ```
 
-The [config reader](https://github.com/goncalorafaria/litemesh/blob/main/true-multiagent/src/run_config.py) resolves paths relative to the config file. Without an override, the loader uses `tools/<method>.json` inside the plugin's `schema_package`, which defaults to `litemesh`. Restart the process after editing cached files.
+The [config reader](https://github.com/goncalorafaria/litemesh/blob/main/examples/tmax_subagent_async/run_config.py) resolves paths relative to the config file. Without an override, the loader uses `tools/<method>.json` inside the plugin's `schema_package`, which defaults to `litemesh`. Restart the process after editing cached files.
 
 ## 3. Bind and test
 

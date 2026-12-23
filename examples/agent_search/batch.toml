@@ -1,0 +1,19 @@
+model = "served-model"
+model_url = "http://127.0.0.1:8000/v1"
+output_dir = "runs/search"
+processes = 2
+concurrency = 8
+timeout_seconds = 7200
+
+[env]
+id = "agent_search"
+gateway_registry = "head+sqlite:///weka/example/registries/search.sqlite3"
+max_concurrent_agents = 4
+agent_1 = { runtime = { type = "subprocess" }, harness = { id = "agent_search" } }
+agent_2 = { runtime = { type = "subprocess" }, harness = { id = "agent_search" } }
+agent_3 = { runtime = { type = "subprocess" }, harness = { id = "agent_search" } }
+agent_4 = { runtime = { type = "subprocess" }, harness = { id = "agent_search" } }
+
+[env.taskset]
+id = "agent_search"
+dataset = "questions.jsonl"
