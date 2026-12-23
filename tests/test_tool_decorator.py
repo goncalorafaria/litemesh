@@ -6,6 +6,7 @@ from types import SimpleNamespace
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import patch
 
+from roster import add_peer
 from tmax_async_spawn.basic_inference_demo import collection_env
 from tmax_async_spawn.mesh import TerminalSpawnMesh
 from tmax_subagent_async.run_config import read_config
@@ -57,7 +58,7 @@ class ToolTests(IsolatedAsyncioTestCase):
         ):
             leader = await mesh.create_leader("Review")
             child = await mesh.spawning.create(mesh, "Test", leader)
-            await baseline.join("peer")
+            await add_peer(baseline, "peer")
             self.assertNotEqual(
                 description(baseline, "peer", "message"), "Coordinate tests"
             )
@@ -77,7 +78,7 @@ class ToolTests(IsolatedAsyncioTestCase):
         fn["parameters"]["required"] = ["text"]
         paths = {"notes": {"annotate": self.save("note.json", schema)}}
         async with Mesh(Notes(), tool_schemas=paths) as mesh:
-            await mesh.join("alice")
+            await add_peer(mesh, "alice")
             self.assertEqual(
                 await mesh.dispatch("alice", "annotate", {"text": "OK"}),
                 {"author": "alice", "text": "OK"},
@@ -102,7 +103,7 @@ class ToolTests(IsolatedAsyncioTestCase):
             paths = {"messaging": {"message": self.save(key, schema)}}
             async with Mesh(Messaging(MemoryStore()), tool_schemas=paths) as mesh:
                 with self.assertRaisesRegex(ValueError, "message"):
-                    await mesh.join("alice")
+                    await add_peer(mesh, "alice")
                 self.assertFalse(mesh.agents)
 
 

@@ -2,8 +2,10 @@
 
 import asyncio
 from unittest import IsolatedAsyncioTestCase
+from unittest.mock import AsyncMock
 
 from agent_search.mesh import search_team
+
 from litemesh import MemoryCollection, MemoryStore
 
 URL = "https://example.test/page"
@@ -17,6 +19,54 @@ class AssetTests(IsolatedAsyncioTestCase):
         )
         self.addAsyncCleanup(team.close)
         return team
+
+    async def fetch_page(self, *, url):
+        await self.fetch_barrier.wait()
+        return {"success": True, "data": {"content": url}}
+
+    async def run_command(self, *, command, contents, truncation):
+        await self.command_barrier.wait()
+        return {"success": True, "stdout": contents}
+
+    async def test_concurrent_browsing_only_shares_the_fetch(self):
+        team = await search_team(
+            {"search_gateway_url": "http://unused"}, ["a", "b", "c"]
+        )
+        self.addAsyncCleanup(team.close)
+        self.fetch_barrier = asyncio.Barrier(2)
+        self.command_barrier = asyncio.Barrier(3)
+        client = team.pages.client
+        fetch = client.fetch_client.fetch
+        fetch.execute = AsyncMock(side_effect=self.fetch_page)
+        client.terminal_client.execute = AsyncMock(side_effect=self.run_command)
+        urls = [URL, URL, URL + "/other"]
+        async with asyncio.timeout(3):
+            replies = await asyncio.gather(
+                *(
+                    team.dispatch(
+                        name, "webterminal", {"command": f"browse {url} | head"}
+                    )
+                    for name, url in zip(team.names, urls, strict=True)
+                )
+            )
+        self.assertEqual([reply["stdout"] for reply in replies], urls)
+        self.assertEqual(fetch.execute.await_count, 2)
+
+    async def test_failed_fetch_can_be_retried(self):
+        team = await self.team()
+        client = team.pages.client
+        client.fetch_client.fetch.execute = AsyncMock(
+            side_effect=[
+                {"success": False, "error": "busy"},
+                {"success": True, "data": {"content": QUOTE}},
+            ]
+        )
+        client.terminal_client.execute = AsyncMock(return_value={"stdout": QUOTE})
+        args = {"command": f"browse {URL} | head"}
+        self.assertIn("busy", (await team.dispatch("a", "webterminal", args))["stderr"])
+        self.assertEqual(
+            (await team.dispatch("b", "webterminal", args))["stdout"], QUOTE
+        )
 
     async def test_direct_dictionary_access(self):
         storage = MemoryStore()

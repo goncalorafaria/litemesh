@@ -16,7 +16,7 @@ from litemesh.misc.search import Search, WebTerminal
 from litemesh.names import team_names
 
 from .assets import WebAssets
-from .clients import GatewayPages, GatewaySearch, SearchClients
+from .clients import SearchClients
 from .metrics import SearchMetrics
 from .resources import prompt_templates, user_prompt_suffix
 
@@ -27,6 +27,7 @@ class SearchMesh(Mesh):
         config,
         storage,
         *,
+        row,
         clients=None,
         templates=None,
         budgets=None,
@@ -34,17 +35,22 @@ class SearchMesh(Mesh):
     ):
         self.config = config
         self.templates = prompt_templates() if templates is None else templates
-        self.clients = clients if clients is not None else SearchClients()
-        self.search = GatewaySearch()
-        self.pages = GatewayPages()
+        self.row = row
+        search, fetch, terminal = (
+            clients if clients is not None else SearchClients()
+        ).for_row(row)
+        self.search = Search(search)
+        self.pages = WebTerminal(
+            WebTerminalExecutionClient(terminal, WebAssets(storage, fetch))
+        )
         self.evidence = EvidenceLibrary(storage)
         self.metrics = SearchMetrics()
         self.messaging = Messaging(storage)
         self.submissions = Submissions(storage)
         actions = [
             self.messaging,
-            Search(self.search),
-            WebTerminal(self.pages),
+            self.search,
+            self.pages,
             self.evidence,
             self.submissions,
         ]
@@ -74,19 +80,6 @@ class SearchMesh(Mesh):
         if config is not None:
             self.budgets.configure(config)
 
-    @property
-    def names(self):
-        return list(self.agents)
-
-    def prepare(self, row):
-        if self.agents:
-            raise RuntimeError("Create a fresh mesh for each task")
-        self.row = row
-        search, fetch, terminal = self.clients.for_row(row)
-        self.search.client = search
-        self.pages.client = WebTerminalExecutionClient(
-            terminal, WebAssets(self.store, fetch)
-        )
         if "research" not in self.budgets.rules:
             self.budgets.rules["research"] = ToolBudget(
                 limit=row.get("research_tool_budget", 150),
@@ -95,10 +88,15 @@ class SearchMesh(Mesh):
                 warn_at=row.get("research_warn_at", 0),
             )
 
-    async def create_agents(self, task):
-        row = task.data.row
+    @property
+    def names(self):
+        return list(self.agents)
+
+    async def create_agents(self):
+        if self.agents:
+            raise RuntimeError("Create a fresh mesh for each task")
+        row = self.row
         self.seed, self.aliases, self.partner_orders = team_names(row, self.config)
-        self.prepare(row)
         question = self.templates["initial_question"].format(question=row["question"])
         suffix = user_prompt_suffix(row, list(self.aliases.values()))
         if suffix:
@@ -150,9 +148,10 @@ class SearchMesh(Mesh):
 
 async def search_team(row, names, *, store=None, budgets=None):
     """Register peers for tool-only replays without model prompts."""
-    mesh = SearchMesh(None, MemoryStore() if store is None else store, budgets=budgets)
+    mesh = SearchMesh(
+        None, MemoryStore() if store is None else store, row=row, budgets=budgets
+    )
     try:
-        mesh.prepare(row)
         for name in names:
             await mesh.add_agent(mesh.researcher.create(name))
         return mesh

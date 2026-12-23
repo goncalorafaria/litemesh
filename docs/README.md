@@ -14,27 +14,34 @@ Use Python 3.12.
 python -m pip install litemesh
 ```
 
-## Send a message
+## Run a two-agent team
+
+Give each agent an opening conversation, tools and subscriptions. The runner
+uses the supplied model adapter to advance both conversations.
 
 ```python
-import asyncio
-
-from litemesh import Mesh, Messaging
-
-
-async def main():
-    async with Mesh(plugins=[Messaging]) as mesh:
-        await mesh.join("lead")
-        await mesh.join("worker")
-        await mesh.dispatch("worker", "message", {"to": "lead", "text": "Ready"})
-        inbox = await mesh.dispatch("lead", "read_messages", {})
-        print(inbox["messages"][0]["text"])
+from litemesh import MemoryStore, Mesh, Messaging, Role
+from litemesh.runner import Runner
 
 
-asyncio.run(main())
+async def run_team(question, model):
+    store = MemoryStore()
+    chat = Messaging(store)
+    reviewer = Role(
+        starting_messages=[
+            {"role": "system", "content": "You are {name}. Send your review to {peer}."},
+            {"role": "user", "content": "{question}"},
+        ],
+        tools=[chat],
+        watchers=[chat.watch_dm(), chat.watch_broadcast()],
+    )
+    async with Mesh(plugins=[chat], store=store) as mesh:
+        await mesh.add_agent(reviewer.create("alice", peer="bob", question=question))
+        await mesh.add_agent(reviewer.create("bob", peer="alice", question=question))
+        return await Runner(mesh, model).run()
 ```
 
-This prints `Ready` locally. No API keys or sandbox are required.
+For a complete example with a model endpoint, see the [four-agent search script](https://github.com/goncalorafaria/litemesh/blob/main/examples/search_team.py).
 
 ## Explore
 

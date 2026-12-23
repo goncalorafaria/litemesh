@@ -2,6 +2,7 @@ import asyncio
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import AsyncMock, Mock
 
+from roster import add_peer, fixed_mesh
 from tmax_async_spawn.commands import Commands
 
 from litemesh import (
@@ -25,7 +26,7 @@ class TeamTests(IsolatedAsyncioTestCase):
             store=storage,
         )
         for name in ("a", "b", "c"):
-            await team.join(name)
+            await add_peer(team, name)
         await team.dispatch("a", "message", {"to": "b", "text": "private"})
         await team.dispatch("a", "message", {"to": "all", "text": "public"})
         self.assertEqual(
@@ -44,8 +45,8 @@ class TeamTests(IsolatedAsyncioTestCase):
         submissions = Submissions(MemoryStore())
         team = Mesh(plugins=[submissions])
         self.addAsyncCleanup(team.close)
-        await team.join("a")
-        await team.join("b")
+        await add_peer(team, "a")
+        await add_peer(team, "b")
         self.assertNotIn("read_submissions", team.routes)
         await team.dispatch("a", "submit", {"answer": "secret"})
         notices = await team.notifications("b", acknowledge=True)
@@ -66,7 +67,7 @@ class TeamTests(IsolatedAsyncioTestCase):
         )
         self.addAsyncCleanup(team.close)
         for name in ("lead", "worker", "other"):
-            await team.join(name)
+            await add_peer(team, name)
         await team.finish("worker", "lead", {"status": "failed"})
         self.assertEqual((await team.notifications("lead"))["unread_submissions"], 1)
         for name, expected in (
@@ -83,9 +84,9 @@ class TeamTests(IsolatedAsyncioTestCase):
         team = Mesh(
             plugins=[Messaging(storage), EvidenceLibrary(storage)], store=storage
         )
-        await team.join("a")
-        await team.join("b", [Watch("evidence_published", sender="a")])
-        await team.join("c")
+        await add_peer(team, "a")
+        await add_peer(team, "b", [Watch("evidence_published", sender="a")])
+        await add_peer(team, "c")
         waiting = asyncio.create_task(team.wait("b", 1, ["evidence_published"]))
         await asyncio.sleep(0)
         await team.dispatch(
@@ -117,8 +118,8 @@ class TeamTests(IsolatedAsyncioTestCase):
         commands = Commands(terminal)
         self.addAsyncCleanup(commands.close)
         team = Mesh(commands)
-        await team.join("a", commands.watchers(owner="a"))
-        await team.join("b")
+        await add_peer(team, "a", commands.watchers(owner="a"))
+        await add_peer(team, "b")
         await team.watch("b", commands.watch_finished(command_id="k"))
         await team.dispatch("a", "bash_start", {"command": "task"})
         waiting = asyncio.create_task(team.wait("b", 1, ["command_finished"], "k"))
@@ -148,8 +149,8 @@ class TeamTests(IsolatedAsyncioTestCase):
         storage = MemoryStore()
         writer = Mesh(plugins=[Messaging(storage)], store=storage)
         reader = Mesh(plugins=[Messaging(storage)], store=writer.store)
-        await writer.join("leader")
-        await reader.join("worker")
+        await add_peer(writer, "leader")
+        await add_peer(reader, "worker")
         waiting = asyncio.create_task(reader.wait("worker", 1, ["dm"], sender="leader"))
         await asyncio.sleep(0)
         await writer.dispatch("leader", "message", {"to": "worker", "text": "check"})
@@ -168,8 +169,8 @@ class TeamTests(IsolatedAsyncioTestCase):
         team = Mesh(
             plugins=[Messaging(storage), EvidenceLibrary(storage)], store=storage
         )
-        await team.join("a")
-        await team.join("b")
+        await add_peer(team, "a")
+        await add_peer(team, "b")
         await team.watch("b", Watch("evidence_published"))
         await team.watch("b", Watch("evidence_published"), enabled=False)
         await team.publish("evidence_published", "a", "e1")
@@ -190,8 +191,8 @@ class TeamTests(IsolatedAsyncioTestCase):
         team = Mesh(
             plugins=[Messaging(storage), EvidenceLibrary(storage)], store=storage
         )
-        await team.join("a")
-        await team.join("b")
+        await add_peer(team, "a")
+        await add_peer(team, "b")
         self.assertNotIn("watch", [s["function"]["name"] for s in team.schemas()])
         self.assertIn(
             "error", await team.dispatch("b", "watch", {"event": "evidence_published"})
@@ -233,8 +234,8 @@ class TeamTests(IsolatedAsyncioTestCase):
         team = Mesh(messaging, store=storage)
         self.addAsyncCleanup(team.close)
         self.assertIs(messaging.messages, storage.collection("messages"))
-        await team.join("writer")
-        await team.join("reader")
+        await add_peer(team, "writer")
+        await add_peer(team, "reader")
         await team.dispatch("writer", "message", {"to": "reader", "text": "hello"})
         self.assertEqual(len(storage.data["messages.reader"]), 1)
         self.assertEqual(await team.wait("reader", 0, ["dm"]), {"reason": "inbox"})
@@ -256,10 +257,12 @@ class TeamTests(IsolatedAsyncioTestCase):
             store=storage,
         )
         self.assertIs(team.routes["message"].messages, messages)
-        await team.join(
-            "lead", [Watch("evidence_published"), Watch("dm"), Watch("submission")]
+        await add_peer(
+            team,
+            "lead",
+            [Watch("evidence_published"), Watch("dm"), Watch("submission")],
         )
-        await team.join("worker")
+        await add_peer(team, "worker")
         await team.dispatch("worker", "message", {"to": "lead", "text": "hello"})
         await team.dispatch(
             "worker",
@@ -281,7 +284,7 @@ class TeamTests(IsolatedAsyncioTestCase):
         watchers = [Watch("evidence_published")]
         agents = [Port(watchers) for _ in range(4)]
         watchers.clear()
-        team = await Mesh.fixed(agents, EvidenceLibrary(storage), store=storage)
+        team = await fixed_mesh(agents, EvidenceLibrary(storage), store=storage)
         self.addAsyncCleanup(team.store.close)
         self.assertEqual(list(team.ports), [f"agent_{i}" for i in range(1, 5)])
         await team.watch("agent_2", Watch("evidence_published"), enabled=False)
@@ -306,7 +309,7 @@ class TeamTests(IsolatedAsyncioTestCase):
 
     async def test_dm_and_broadcast_have_separate_permissions(self):
         storage = MemoryStore()
-        team = await Mesh.fixed(
+        team = await fixed_mesh(
             [
                 Port([Watch("dm", sender="agent_2")]),
                 Port([Watch("messaging_all")]),
@@ -345,9 +348,7 @@ class TeamTests(IsolatedAsyncioTestCase):
                 ]
             ),
         ]
-        team = await Mesh.fixed(
-            agents, search, commands, messaging, store=storage
-        )
+        team = await fixed_mesh(agents, search, commands, messaging, store=storage)
         self.addAsyncCleanup(team.store.close)
         self.assertIs(team.routes["message"], messaging)
         schemas = {
@@ -366,12 +367,12 @@ class TeamTests(IsolatedAsyncioTestCase):
 
     async def test_independent_search_tools(self):
         provider, pages = AsyncMock(), AsyncMock()
-        provider.search.return_value = {"results": []}
-        pages.webterminal.return_value = {"stdout": "quoted"}
+        provider.execute.return_value = {"data": {"results": []}}
+        pages.execute.return_value = {"stdout": "quoted"}
         storage = MemoryStore()
         storage.collection("web_assets")["url"] = "quoted"
         evidence = EvidenceLibrary(storage)
-        team = await Mesh.fixed(
+        team = await fixed_mesh(
             [Port(), Port([evidence.watch_published()])],
             Search(provider),
             WebTerminal(pages),
@@ -394,15 +395,17 @@ class TeamTests(IsolatedAsyncioTestCase):
             {"quote": "quoted", "url": "url", "claim": "test"},
         )
         await team.dispatch("agent_1", "submit", {"answer": "private"})
-        provider.search.assert_awaited_once_with("agent_1", {"query": "test"})
-        pages.webterminal.assert_awaited_once_with("agent_1", {"command": "browse url"})
+        provider.execute.assert_awaited_once_with(query="test", num_results=10)
+        pages.execute.assert_awaited_once_with(
+            asset_store=team.routes["webterminal"].assets, command="browse url"
+        )
         self.assertEqual(
             storage.collection("evidence")["records"][0]["quote"], "quoted"
         )
         self.assertEqual(storage.collection("answers")["agent_1"], "private")
         self.assertEqual((await team.wait("agent_2", 0))["resource_id"], "evidence_1")
         self.assertEqual(await team.store.drain("submissions", "agent_2"), [])
-        limited = await Mesh.fixed([Port()], Search(provider))
+        limited = await fixed_mesh([Port()], Search(provider))
         self.addAsyncCleanup(limited.store.close)
         self.assertIn("error", await limited.dispatch("agent_1", "submit", {}))
         self.assertNotIn("evidence_published", limited.events)
@@ -418,7 +421,7 @@ class TeamTests(IsolatedAsyncioTestCase):
             Port([messaging.watch_broadcast()]),
             Port([messaging.watch_broadcast(tag="general")]),
         ]
-        team = await Mesh.fixed(agents, messaging, store=storage)
+        team = await fixed_mesh(agents, messaging, store=storage)
         self.addAsyncCleanup(team.store.close)
         await team.dispatch("agent_1", "message", {"to": "all", "text": "news"})
         self.assertEqual(await team.wait("agent_2", 0), {"reason": "inbox"})
@@ -461,8 +464,8 @@ class TeamTests(IsolatedAsyncioTestCase):
         team = Mesh(commands)
         self.addAsyncCleanup(team.store.close)
         self.addAsyncCleanup(commands.close)
-        await team.join("owner", commands.watchers(owner="owner"))
-        await team.join("observer", [commands.watch_output(command_id="test")])
+        await add_peer(team, "owner", commands.watchers(owner="owner"))
+        await add_peer(team, "observer", [commands.watch_output(command_id="test")])
         for key in self.streams:
             await team.dispatch("owner", "bash_start", {"command": key})
         await self.streams["build"].put({"stdout": "abc", "done": False})
@@ -526,24 +529,24 @@ class TeamTests(IsolatedAsyncioTestCase):
         storage = MemoryStore()
         messaging = Messaging(storage)
         provider = AsyncMock()
-        search = Search(provider)
-        provider.search.return_value = {"results": ["source"]}
-        team = await Mesh.fixed(
+        terminal = WebTerminal(provider)
+        provider.execute.return_value = {"stdout": "source"}
+        team = await fixed_mesh(
             [Port(messaging.watchers()), Port()],
-            search,
+            terminal,
             messaging,
             store=storage,
         )
         self.addAsyncCleanup(team.store.close)
-        self.assertEqual(search.watchers(), ())
+        self.assertEqual(terminal.watchers(), ())
         await team.dispatch("agent_2", "message", {"to": "agent_1", "text": "found it"})
-        reply = await team.dispatch("agent_1", "search", {"query": "example"})
+        reply = await team.dispatch("agent_1", "webterminal", {"command": "example"})
         self.assertEqual(
-            reply, {"results": ["source"], "unread_by_sender": {"agent_2": 1}}
+            reply, {"stdout": "source", "unread_by_sender": {"agent_2": 1}}
         )
-        provider.search.return_value = {"unread_by_sender": "source field"}
-        reply = await team.dispatch("agent_1", "search", {"query": "example"})
-        self.assertEqual(reply["result"], provider.search.return_value)
+        provider.execute.return_value = {"unread_by_sender": "source field"}
+        reply = await team.dispatch("agent_1", "webterminal", {"command": "example"})
+        self.assertEqual(reply["result"], provider.execute.return_value)
         self.assertEqual(reply["unread_by_sender"], {"agent_2": 1})
         self.assertEqual(
             (await team.dispatch("agent_1", "read_messages", {}))["unread_by_sender"],

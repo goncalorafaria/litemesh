@@ -3,7 +3,9 @@
 import asyncio
 from unittest import IsolatedAsyncioTestCase
 
-from litemesh import MemoryStore, Mesh, Messaging, Plugin, Port, Watch
+from roster import fixed_mesh
+
+from litemesh import MemoryStore, Messaging, Plugin, Port, Watch
 from litemesh.libraries import EvidenceLibrary
 
 
@@ -34,7 +36,7 @@ class DispatcherTests(IsolatedAsyncioTestCase):
         audit = Stage("audit", log)
         verify = Stage("verify", log, "checked")
         complete = Stage("complete", log)
-        team = await Mesh.fixed(
+        team = await fixed_mesh(
             [
                 Port([Watch("checked")]),
                 Port([Watch("checked")]),
@@ -92,9 +94,7 @@ class DispatcherTests(IsolatedAsyncioTestCase):
         messaging = Messaging(storage)
         log = []
         audit = Stage("audit", log)
-        team = await Mesh.fixed(
-            [Port(), Port()], audit, messaging, store=storage
-        )
+        team = await fixed_mesh([Port(), Port()], audit, messaging, store=storage)
         self.addAsyncCleanup(team.store.close)
         team.dispatcher.link(messaging.watch_dm(sender="agent_1"), audit)
         await team.dispatch("agent_2", "message", {"to": "agent_1", "text": "ignored"})
@@ -104,7 +104,7 @@ class DispatcherTests(IsolatedAsyncioTestCase):
     async def test_background_push_and_cycle_recovery(self):
         log = []
         stage = Stage("repeat", log, "tick")
-        team = await Mesh.fixed([Port(), Port()], stage)
+        team = await fixed_mesh([Port(), Port()], stage)
         self.addAsyncCleanup(team.store.close)
         team.dispatcher.link(Watch("tick", resource_id="loop"), stage)
         with self.assertRaisesRegex(RuntimeError, "feedback loops"):
@@ -119,7 +119,7 @@ class DispatcherTests(IsolatedAsyncioTestCase):
         log = []
         receiver = Stage("receiver", log)
         receiver.subscriptions = source.watchers()
-        team = await Mesh.fixed(
+        team = await fixed_mesh(
             [Port(source.watchers()), Port()], source, passive, receiver
         )
         self.addAsyncCleanup(team.store.close)

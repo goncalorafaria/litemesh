@@ -1,5 +1,7 @@
 from unittest import IsolatedAsyncioTestCase
 
+from roster import add_peer
+
 from litemesh import EventRecorder, MemoryStore, Mesh, Messaging
 
 
@@ -18,12 +20,10 @@ class RecorderTests(IsolatedAsyncioTestCase):
     async def test_recording_does_not_notify_or_copy_private_payload(self):
         recorder = EventRecorder()
         storage = MemoryStore()
-        mesh = Mesh(
-            plugins=[Messaging(storage)], store=storage, recorder=recorder
-        )
+        mesh = Mesh(plugins=[Messaging(storage)], store=storage, recorder=recorder)
         self.addAsyncCleanup(mesh.close)
-        await mesh.join("owner")
-        await mesh.join("peer")
+        await add_peer(mesh, "owner")
+        await add_peer(mesh, "peer")
         recorder.record("debug", agent="owner")
         self.assertEqual(await mesh.wait("peer", 0), {"reason": "timeout"})
         await mesh.dispatch("owner", "message", {"to": "peer", "text": "private body"})

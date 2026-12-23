@@ -4,6 +4,7 @@ from unittest.mock import AsyncMock, patch
 
 from agent_terminal.environment import TerminalEnvConfig
 from agent_terminal.mesh import TerminalMesh
+from roster import add_peer
 from tmax_async_spawn.direct_runner import RunnerConfig
 from tmax_async_spawn.mesh import TerminalSpawnMesh
 
@@ -25,7 +26,7 @@ class PortTests(IsolatedAsyncioTestCase):
         store = MemoryStore()
         chat = Messaging(store)
         async with Mesh(chat, Submissions(store), store=store) as mesh:
-            await mesh.bind(Port(name="lead", tools=[chat], watchers=[chat.watch_dm()]))
+            await add_peer(mesh, "lead", tools=[chat], watchers=[chat.watch_dm()])
             self.assertIs(mesh.ports["lead"], mesh.agents["lead"].port)
             self.assertEqual(
                 set(mesh.ports["lead"].routes),
@@ -47,19 +48,18 @@ class PortTests(IsolatedAsyncioTestCase):
             evidence.watch_published(),
             submissions.watch_submitted(),
         ]
-        await mesh.bind(
-            Port(
-                name="lead",
-                tools=[
-                    messaging,
-                    evidence,
-                    Wait(watchers),
-                    Notifications(watchers),
-                    submissions,
-                ],
-            )
+        await add_peer(
+            mesh,
+            "lead",
+            tools=[
+                messaging,
+                evidence,
+                Wait(watchers),
+                Notifications(watchers),
+                submissions,
+            ],
         )
-        await mesh.bind(Port(name="worker", tools=[messaging]))
+        await add_peer(mesh, "worker", tools=[messaging])
         self.assertEqual(
             {s["function"]["name"] for s in mesh.schemas("worker")},
             {"message", "read_messages"},
@@ -88,14 +88,15 @@ class PortTests(IsolatedAsyncioTestCase):
         messages = Messaging(MemoryStore())
         mesh = Mesh(plugins=[messages])
         self.addAsyncCleanup(mesh.close)
-        await mesh.join(
+        await add_peer(
+            mesh,
             "a",
             tools=[
                 Wait([messages.watch_dm()]),
                 Notifications([messages.watch_broadcast()]),
             ],
         )
-        await mesh.join("b", tools=[messages])
+        await add_peer(mesh, "b", tools=[messages])
         await mesh.dispatch("b", "message", {"to": "all", "text": "hello"})
         self.assertEqual(await mesh.wait("a", 0), {"reason": "timeout"})
         self.assertEqual((await mesh.notifications("a"))["unread_by_sender"], {"b": 1})
@@ -109,7 +110,8 @@ class PortTests(IsolatedAsyncioTestCase):
         messages = Messaging(storage)
         mesh = Mesh(plugins=[evidence, messages], store=storage)
         self.addAsyncCleanup(mesh.close)
-        await mesh.join(
+        await add_peer(
+            mesh,
             "a",
             tools=[
                 Wait([evidence.watch_published()]),
@@ -124,7 +126,7 @@ class PortTests(IsolatedAsyncioTestCase):
     async def test_empty_mesh_has_no_implicit_messaging(self):
         mesh = Mesh(plugins=[])
         self.addAsyncCleanup(mesh.close)
-        await mesh.join("solo", tools=[])
+        await add_peer(mesh, "solo", tools=[])
         self.assertEqual(mesh.schemas("solo"), [])
         self.assertIn("error", await mesh.dispatch("solo", "message", {}))
 

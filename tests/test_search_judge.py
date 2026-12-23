@@ -1,0 +1,111 @@
+"""Exercise the real JudgeClient against a local HTTP gateway."""
+
+from tempfile import TemporaryDirectory
+from unittest import IsolatedAsyncioTestCase
+from unittest.mock import patch
+
+from agent_search.clients import SearchClients, healthy_gateway
+from agent_search.environment import SearchEnv, SearchEnvConfig
+from agent_search.search_judge import judge_team
+from aiohttp import web
+from aiohttp.test_utils import TestServer
+from literegistry.coop.endpoints import get_endpoint_registry
+
+
+class GatewayGrading(IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.requests = []
+        self.label = "pass"
+        app = web.Application()
+        app.router.add_get("/health", self.health)
+        app.router.add_post("/judge", self.grade)
+        server = TestServer(app)
+        await server.start_server()
+        self.addAsyncCleanup(server.close)
+        self.server = server
+        self.row = {
+            "search_gateway_url": str(server.make_url("/")),
+            "search_judge": {"model": "grader", "service": "custom-pool"},
+            "question": "What is the capital of France?",
+            "answer": "Paris",
+        }
+
+    async def health(self, request):
+        return web.Response(text="healthy")
+
+    async def grade(self, request):
+        self.requests.append(await request.json())
+        return web.json_response({"judgments": [{"label": self.label}]})
+
+    async def test_gateway_selects_pool_separately_from_model(self):
+        clients = SearchClients()
+        await clients.open()
+        self.addAsyncCleanup(clients.close)
+        results = await judge_team(
+            self.row,
+            ["a", "b", "c"],
+            {"a": "Paris", "b": "Paris, France"},
+            clients=clients,
+        )
+        self.assertEqual([r["correct"] for r in results.values()], [1, 1, 0])
+        self.assertCountEqual(
+            [r["output"] for r in self.requests], ["Paris", "Paris, France"]
+        )
+        for request in self.requests:
+            self.assertEqual(request["model_path"], "custom-pool")
+            self.assertEqual(request["model"], "grader")
+            self.assertEqual(request["input"], self.row["question"])
+            self.assertIn("Paris", request["rubrics"][0])
+
+    async def test_invalid_judgment_does_not_become_a_negative_reward(self):
+        del self.row["search_judge"]["service"]
+        self.label = "error"
+        with self.assertRaisesRegex(RuntimeError, "Invalid judge label"):
+            await judge_team(self.row, ["a"], {"a": "Paris"})
+        self.assertEqual(self.requests[0]["model_path"], "judge")
+
+    async def test_rediscover_after_cached_gateway_disappears(self):
+        directory = self.enterContext(TemporaryDirectory())
+        location = f"sqlite://{directory}/head.sqlite3"
+        registry = get_endpoint_registry(location)
+        self.addAsyncCleanup(registry.close)
+        self.row["search_judge"]["registry"] = "head+" + location
+        self.row["search_gateway_url"] = "http://unused"
+        await registry.publish(
+            "gateway", str(self.server.make_url("/")), publisher_id="primary"
+        )
+        lookup = self.enterContext(
+            patch("agent_search.clients.healthy_gateway", wraps=healthy_gateway)
+        )
+        env = SearchEnv(
+            SearchEnvConfig(
+                taskset={"id": "agent_search", "dataset": "/unused"},
+                judge_registry="head+" + location,
+            )
+        )
+        await env.start()
+        self.addAsyncCleanup(env.stop)
+        clients = env.clients
+        lookup.assert_awaited_once_with(location)
+        await judge_team(self.row, ["a"], {"a": "Paris"}, clients=clients)
+        lookup.assert_awaited_once_with(location)
+        await self.server.close()
+
+        app = web.Application()
+        app.router.add_get("/health", self.health)
+        app.router.add_post("/judge", self.grade)
+        replacement = TestServer(app)
+        await replacement.start_server()
+        self.addAsyncCleanup(replacement.close)
+        await registry.publish(
+            "gateway", str(replacement.make_url("/")), publisher_id="primary"
+        )
+        answers = {"a": "Paris", "b": "Paris"}
+        results = await judge_team(self.row, list(answers), answers, clients=clients)
+        self.assertEqual(len(self.requests), 3)
+        self.assertEqual(lookup.await_count, 2)
+        await judge_team(self.row, list(answers), answers, clients=clients)
+        self.assertEqual(lookup.await_count, 2)
+        for result in results.values():
+            self.assertEqual(result["endpoint"], str(replacement.make_url("/judge")))
+            self.assertEqual(result["correct"], 1)

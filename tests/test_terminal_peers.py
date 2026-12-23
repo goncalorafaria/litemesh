@@ -61,11 +61,12 @@ class PeerTests(IsolatedAsyncioTestCase):
         search = SearchMesh(
             SearchEnvConfig(taskset={"id": "agent_search", "dataset": "/unused"}),
             MemoryStore(),
+            row=task.data.row,
         )
         self.addAsyncCleanup(terminal.close)
         self.addAsyncCleanup(search.close)
         peers = await terminal.create_agents(task)
-        await search.create_agents(task)
+        await search.create_agents()
         self.assertEqual(terminal.aliases, search.aliases)
         self.assertEqual(terminal.partner_orders, search.partner_orders)
         self.assertNotIn("agent_1", terminal.agents)

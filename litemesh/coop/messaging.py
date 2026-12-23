@@ -8,7 +8,6 @@ from ..watchers import Watch
 
 
 class Messaging(Plugin):
-    watch_by_default = True
     private_events = True
 
     def __init__(self, storage: Storage):

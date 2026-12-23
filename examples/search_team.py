@@ -18,6 +18,7 @@ from agent_search.environment import (
 async def episode(config, index, row):
 
     settings = {
+        "judge_registry": (row.get("search_judge") or {}).get("registry"),
         "max_agents": 4,
         "tools": config.get("tools", {}),
         "inference_backend": config.get("inference_backend", "openai"),

@@ -1,5 +1,7 @@
 from unittest import IsolatedAsyncioTestCase
 
+from roster import add_peer
+
 from litemesh import MemoryStore, Mesh
 from litemesh.libraries import EvidenceLibrary, SharedLibrary
 
@@ -36,8 +38,8 @@ class LibraryTests(IsolatedAsyncioTestCase):
         )
         team = Mesh(issues, store=storage)
         self.addAsyncCleanup(team.close)
-        await team.join("a")
-        await team.join("b", issues.watchers())
+        await add_peer(team, "a")
+        await add_peer(team, "b", issues.watchers())
         await team.dispatch("a", "report", {"priority": 2})
         self.assertEqual(await team.wait("b", 0), {"reason": "timeout"})
         await team.dispatch("a", "report", {"priority": 1})
@@ -52,8 +54,8 @@ class LibraryTests(IsolatedAsyncioTestCase):
         library = EvidenceLibrary(storage)
         team = Mesh(library, store=storage)
         self.addAsyncCleanup(team.close)
-        await team.join("a")
-        await team.join("b", library.watchers())
+        await add_peer(team, "a")
+        await add_peer(team, "b", library.watchers())
         storage.collection("web_assets")["url"] = "proof"
         valid = {"url": "url", "quote": "proof", "claim": "test"}
         for change in (
@@ -73,8 +75,8 @@ class LibraryTests(IsolatedAsyncioTestCase):
         library = EvidenceLibrary(storage)
         team = Mesh(library, store=storage)
         self.addAsyncCleanup(team.close)
-        await team.join("a")
-        await team.join("b", library.watchers())
+        await add_peer(team, "a")
+        await add_peer(team, "b", library.watchers())
         for url in ("first", "second"):
             storage.collection("web_assets")[url] = "proof"
             await team.dispatch(

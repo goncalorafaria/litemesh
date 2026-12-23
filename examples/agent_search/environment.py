@@ -70,6 +70,7 @@ class SearchEnvConfig(vf.EnvConfig):
     agent_2: vf.AgentConfig = vf.AgentConfig(harness={"id": "null"})
     agent_3: vf.AgentConfig = vf.AgentConfig(harness={"id": "null"})
     agent_4: vf.AgentConfig = vf.AgentConfig(harness={"id": "null"})
+    judge_registry: str | None = Field(None, min_length=1)
     max_agents: Literal[4] = 4
     inference_backend: Backend = "openai"
     agent_name_pool_size: int | None = Field(64, ge=18, le=65536)
@@ -92,7 +93,7 @@ class SearchEnvConfig(vf.EnvConfig):
 class SearchEnv(MeshEnv, vf.Env[SearchEnvConfig]):
     def __init__(self, config, *, store_factory=MemoryStore):
         super().__init__(config, store_factory=store_factory)
-        self.clients = SearchClients()
+        self.clients = SearchClients(config.judge_registry)
         self.templates = prompt_templates()
 
     async def start(self):
@@ -109,14 +110,17 @@ class SearchEnv(MeshEnv, vf.Env[SearchEnvConfig]):
         async with SearchMesh(
             self.config,
             self.store_factory(),
+            row=task.data.row,
             clients=self.clients,
             templates=self.templates,
         ) as mesh:
-            await mesh.create_agents(task)
+            await mesh.create_agents()
             yield mesh
 
     async def record_result(self, task, mesh, result, group_id):
-        judgments = await judge_team(task.data.row, mesh.names, result["answers"])
+        judgments = await judge_team(
+            task.data.row, mesh.names, result["answers"], clients=self.clients
+        )
         mesh.metrics.record_traces(mesh, judgments)
 
     async def finalize(self, task: SearchTask, episode: vf.Episode) -> None:

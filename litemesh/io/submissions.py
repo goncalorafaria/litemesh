@@ -10,7 +10,6 @@ from ..watchers import Watch
 
 
 class Submissions(Tool):
-    watch_by_default = True
 
     def __init__(
         self,

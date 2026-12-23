@@ -6,10 +6,11 @@ from pathlib import Path
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import AsyncMock, patch
 
+from agent_search.environment import search_team
+from roster import fixed_mesh
 from tmax_async_spawn.direct_runner import DirectSpawnRunner, RunnerConfig
 
-from agent_search.environment import search_team
-from litemesh import MemoryStore, Mesh, Messaging, Port, Tool, Watch
+from litemesh import MemoryStore, Messaging, Port, Tool, Watch
 
 ROOT = Path(__file__).parent / "rollouts"
 NAMES = ["agent_19", "agent_27", "agent_33", "agent_64"]
@@ -161,7 +162,7 @@ async def all_waiting():
     storage = MemoryStore()
     messaging = Messaging(storage)
     agents = [Port(messaging.watchers(), name) for name in NAMES]
-    trace = Trace(await Mesh.fixed(agents, messaging, store=storage))
+    trace = Trace(await fixed_mesh(agents, messaging, store=storage))
     try:
         async with asyncio.TaskGroup() as group:
             waits = [
@@ -214,7 +215,7 @@ class Reviews(Tool):
 async def reviews():
     tool = Reviews()
     agents = [Port([tool.watch_ready()], name) for name in NAMES]
-    trace = Trace(await Mesh.fixed(agents, tool))
+    trace = Trace(await fixed_mesh(agents, tool))
     try:
         waiting = asyncio.create_task(
             trace.call(0, "wait", events=["review_ready"], resource_id="api.py")

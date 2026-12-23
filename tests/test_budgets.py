@@ -2,19 +2,21 @@ import asyncio
 from unittest import IsolatedAsyncioTestCase
 
 from agent_search.mesh import search_team
-from litemesh import MemoryStore, Mesh, Messaging, Port, ToolBudget
+from roster import fixed_mesh
+
+from litemesh import MemoryStore, Messaging, Port, ToolBudget
 from litemesh.misc.search import Search
 
 
 class MeteredCalls(IsolatedAsyncioTestCase):
-    async def search(self, name, args):
-        self.started.append(name)
+    async def execute(self, *, query, num_results):
+        self.started.append(query)
         await asyncio.sleep(0)
-        return {"results": []}
+        return {"data": {"results": []}}
 
     async def team(self, budgets):
         self.started = []
-        team = await Mesh.fixed(
+        team = await fixed_mesh(
             [Port(name="a"), Port(name="b")],
             Search(self),
             Messaging(MemoryStore()),

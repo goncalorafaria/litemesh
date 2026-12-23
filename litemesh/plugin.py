@@ -35,7 +35,6 @@ class Plugin:
 
     subscriptions: tuple[Watch, ...] = ()
 
-    watch_by_default = False
     private_events = False
 
     async def on_finish(self, mesh: "Mesh", name, parent, report):

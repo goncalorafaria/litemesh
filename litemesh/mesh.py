@@ -155,38 +155,6 @@ class Mesh:
     def events(self):
         return {rule.event for source in self.plugins for rule in source.watchers()}
 
-    @classmethod
-    async def fixed(
-        cls,
-        ports: Iterable[Port],
-        *sources: Plugin | PluginFactory,
-        plugins: Iterable[Plugin | PluginFactory] = (),
-        store=None,
-        budgets=None,
-        recorder=None,
-        termination: Termination | None = None,
-        tool_schemas=None,
-    ):
-        """Register all peers before the first model turn. There are no child reports."""
-        mesh = cls(
-            *sources,
-            plugins=plugins,
-            store=store,
-            budgets=budgets,
-            recorder=recorder,
-            termination=termination,
-            tool_schemas=tool_schemas,
-        )
-        try:
-            for index, port in enumerate(ports, 1):
-                await mesh.bind(port, name=port.name or f"agent_{index}")
-            if not mesh.agents:
-                raise ValueError("A fixed team needs at least one agent")
-        except BaseException:
-            await mesh.close()
-            raise
-        return mesh
-
     @property
     def ports(self):
         """Resolved ports by agent ID. Each agent owns its port."""
@@ -242,19 +210,6 @@ class Mesh:
         if not schemas or any(item != schemas[0] for item in schemas[1:]):
             raise ValueError("Specify an agent for per-agent schemas")
         return schemas[0]
-
-    async def join(self, name, watchers=None, *, tools=None):
-        if watchers is None and tools is None:
-            watchers = [
-                w
-                for plugin in self.plugins
-                if plugin.watch_by_default
-                for w in plugin.watchers()
-            ]
-        await self.bind(Port(watchers, name, tools=tools))
-
-    async def bind(self, port: Port, *, name=None):
-        await self.add_agent(Agent(name or port.name, starting_messages=[], port=port))
 
     async def check_termination(self):
         if self.outcome is not None:

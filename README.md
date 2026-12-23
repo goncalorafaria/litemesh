@@ -10,21 +10,34 @@ A [Mesh](litemesh/mesh.py) is one live run. It owns its agents, plugins, storage
 
 The harness chooses the connections. A `Watch` is a passive filter for an event type, optionally narrowed by sender or resource. An [Agent](litemesh/agent.py) owns the conversation, status transitions, timing and trace. Use `agent.is_running()`, `agent.submit(summary)` and `agent.finish(status)` to manage its lifecycle. A [Port](litemesh/mesh.py) defines one participant’s interface to the mesh. Give [Wait and Notifications](litemesh/coop/) the same filters or choose separate ones for wake-ups and tool results.
 
-## Run a mesh
+## Run a two-agent team
+
+Give each agent an opening conversation, tools and subscriptions. The runner
+uses the supplied model adapter to advance both conversations.
 
 ```python
-from litemesh import Mesh, Messaging
+from litemesh import MemoryStore, Mesh, Messaging, Role
+from litemesh.runner import Runner
 
-async with Mesh(plugins=[Messaging]) as mesh:
-    await mesh.join("alice")
-    await mesh.join("bob")
-    await mesh.dispatch("alice", "message", {"to": "bob", "text": "Ready"})
-    print(await mesh.dispatch("bob", "read_messages", {}))
+
+async def run_team(question, model):
+    store = MemoryStore()
+    chat = Messaging(store)
+    reviewer = Role(
+        starting_messages=[
+            {"role": "system", "content": "You are {name}. Send your review to {peer}."},
+            {"role": "user", "content": "{question}"},
+        ],
+        tools=[chat],
+        watchers=[chat.watch_dm(), chat.watch_broadcast()],
+    )
+    async with Mesh(plugins=[chat], store=store) as mesh:
+        await mesh.add_agent(reviewer.create("alice", peer="bob", question=question))
+        await mesh.add_agent(reviewer.create("bob", peer="alice", question=question))
+        return await Runner(mesh, model).run()
 ```
 
-The generic mesh accepts plugin factories that take the mesh store. Task meshes such as `SearchMesh` and `TerminalSpawnMesh` also create the initial roster. See [resource ownership](docs/rollouts.md#1-open-the-task).
-
-For existing callers, replace the old two-step launch with a single `async with Mesh(...) as mesh`. For a Verifiers task, use `async with env.create_mesh(task) as mesh`. Create a fresh mesh for each run.
+For a complete example with a model endpoint, see the [four-agent search script](https://github.com/goncalorafaria/litemesh/blob/main/examples/search_team.py).
 
 ## Connect plugins and agents
 
@@ -195,12 +208,19 @@ Tool results carry low-budget warnings. Inspect `mesh.budgets.snapshot(name)` du
 The [cooperation plugins](litemesh/coop/) handle peer messages, waits and notifications. The [I/O plugins](litemesh/io/) handle user input and submissions. Add `UserStream` to let the host send instructions during a rollout.
 
 ```python
-from litemesh import Mesh, Port
+from litemesh import Mesh, Role
 from litemesh.io import UserStream
 
 stream = UserStream()
-team = await Mesh.fixed([Port([stream.watch_message()], name="lead")], stream)
-await stream.send(team, "Check the second source.", to="lead")
+reviewer = Role(
+    starting_messages=[{"role": "user", "content": "Review both sources."}],
+    tools=[stream],
+    watchers=[stream.watch_message()],
+)
+async with Mesh(stream) as mesh:
+    await mesh.add_agent(reviewer.create("reviewer"))
+    await stream.send(mesh, "Check the second source.", to="reviewer")
+    await Runner(mesh, model).run()
 ```
 
 Use `to="all"` for all active agents. Agents can wait for `user_message`, see `unread_user_messages` in tool results and call `read_user_messages`. Only the host can send user input. A wait that includes external input can still finish when every agent is waiting, so it keeps its timeout. Peer-only waits keep the deadlock check.
@@ -310,7 +330,9 @@ async with env.serving():
 
 The [Verifiers environment](examples/agent_search/environment.py), [gateway clients](examples/agent_search/clients.py), prompts and judge ship in this project. Use `agent_search` as the Verifiers taskset and harness ID. The four peers sample distinct names from `agent_1` through `agent_64` by default. An accepted answer triggers `peer_submitted` for subscribed teammates. Only the submitter ID is shared. Use `wait(events=["peer_submitted"], sender="agent_23")` to wait for a specific peer.
 
-Run the [four-agent example](examples/search_team.py) from the checkout with the project dependencies installed. Each JSONL row needs a `question`. Provide `answer` and `search_judge` for grading. Set `SEARCH_MODEL_API_KEY` for the model endpoint.
+Run the [four-agent example](examples/search_team.py) from the checkout with the project dependencies installed. Each JSONL row needs a `question`. For grading, include `answer` and `"search_judge": {"model": "your-judge-model", "service": "judge"}`. Use a PrimeBeaker gateway with `/judge` enabled at the same base URL as `/search` and `/terminal`. The gateway selects the JudgeAPI worker pool using `service` (default `judge`).
+
+For judge gateway failover, set `SearchEnvConfig.judge_registry` (the CLI reads `search_judge.registry` from the selected row) to a head such as `head+sqlite:///path/to/head.sqlite3` that publishes a `gateway` endpoint with `/health` and `/judge`. The environment resolves the gateway at startup, reuses it across rollouts and refreshes it once on connection failure, timeout or HTTP 502/503/504. Without a registry, grading uses the fixed `search_gateway_url`. Set `SEARCH_MODEL_API_KEY` for the model endpoint.
 
 ```bash
 python -m examples.search_team --input_path questions.jsonl --index 0 \
@@ -361,7 +383,7 @@ storage.collection("evidence")["records"].append({"id": 1})
 assert data["evidence.records"] == [{"id": 1}]
 ```
 
-Messaging is optional. Register it with `Mesh(plugins=[Messaging])`. Messages use `storage.collection("messages")`.
+Messaging is optional. Give the mesh and each participating role the same `Messaging(storage)` instance. Messages use `storage.collection("messages")`.
 
 In memory, brackets return live values and missing keys raise `KeyError`. For backend-independent plugin code, use `await collection.get(key)` to read a snapshot and `await collection.set(key, value)` to save changes.
 

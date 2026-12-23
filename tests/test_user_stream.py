@@ -1,6 +1,8 @@
 import asyncio
 from unittest import IsolatedAsyncioTestCase
 
+from roster import add_peer, fixed_mesh
+
 from litemesh import MemoryStore, Mesh, Messaging, Port
 from litemesh.io import UserStream
 
@@ -8,7 +10,7 @@ from litemesh.io import UserStream
 class UserStreamTests(IsolatedAsyncioTestCase):
     async def test_external_input_can_wake_a_lone_agent(self):
         stream = UserStream()
-        team = await Mesh.fixed([Port(stream.watchers(), name="lead")], stream)
+        team = await fixed_mesh([Port(stream.watchers(), name="lead")], stream)
         self.addAsyncCleanup(team.close)
         waiting = asyncio.create_task(team.wait("lead", 1, ["user_message"]))
         await asyncio.sleep(0)
@@ -25,7 +27,7 @@ class UserStreamTests(IsolatedAsyncioTestCase):
 
     async def test_private_delivery_and_broadcast(self):
         stream = UserStream()
-        team = await Mesh.fixed(
+        team = await fixed_mesh(
             [Port(stream.watchers(), name=n) for n in ("a", "b")],
             stream,
             Messaging(MemoryStore()),
@@ -49,5 +51,5 @@ class UserStreamTests(IsolatedAsyncioTestCase):
         messaging = Messaging(MemoryStore())
         team = Mesh(plugins=[stream, messaging])
         self.addAsyncCleanup(team.close)
-        await team.join("a", [stream.watch_message(), messaging.watch_dm()])
+        await add_peer(team, "a", [stream.watch_message(), messaging.watch_dm()])
         self.assertEqual((await team.wait("a", 1, ["dm"]))["reason"], "all_waiting")

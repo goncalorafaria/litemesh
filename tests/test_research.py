@@ -7,8 +7,6 @@ from unittest import IsolatedAsyncioTestCase
 from unittest.mock import AsyncMock, patch
 
 import verifiers.v1 as vf
-from helpers import Agent
-
 from agent_search.environment import (
     SearchData,
     SearchEnv,
@@ -18,6 +16,8 @@ from agent_search.environment import (
 )
 from agent_search.mesh import SearchMesh
 from agent_search.metrics import SearchMetrics
+from helpers import Agent
+
 from litemesh import MemoryStore
 from litemesh.names import public_agent_names
 
@@ -134,9 +134,9 @@ class SearchTests(IsolatedAsyncioTestCase):
                 }
             },
         )
-        team = SearchMesh(config, self.storage)
+        team = SearchMesh(config, self.storage, row=self.row)
         self.addAsyncCleanup(team.close)
-        peers = await team.create_agents(SearchTask(SearchData(idx=0, row=self.row)))
+        peers = await team.create_agents()
         self.assertIn("entire team shares 2", str(peers[0].messages))
         first = await team.dispatch(peers[0].id, "search", {"query": "example"})
         self.assertIn("1 call remaining", first["budget_warning"])
@@ -200,9 +200,9 @@ class SearchTests(IsolatedAsyncioTestCase):
 
     async def test_mesh_submission_is_independent_of_metrics(self):
         config = SearchEnvConfig(taskset={"id": "agent_search", "dataset": "/unused"})
-        team = SearchMesh(config, MemoryStore())
+        team = SearchMesh(config, MemoryStore(), row=self.row)
         self.addAsyncCleanup(team.close)
-        peers = await team.create_agents(SearchTask(SearchData(idx=0, row=self.row)))
+        peers = await team.create_agents()
         self.assertEqual(
             [p.id for p in peers], list(public_agent_names(42, 4, 64).values())
         )

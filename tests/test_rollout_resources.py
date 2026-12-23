@@ -6,6 +6,7 @@ from unittest import IsolatedAsyncioTestCase
 from unittest.mock import patch
 
 from agent_search.environment import SearchData, SearchEnv, SearchEnvConfig, SearchTask
+from roster import add_peer
 
 from litemesh import (
     Budget,
@@ -52,7 +53,7 @@ class RolloutTests(IsolatedAsyncioTestCase):
         spawn = Spawn(role=worker, max_agents=3, max_depth=1)
         self.mesh = Mesh(plugins=[Messaging(MemoryStore()), spawn])
         self.addAsyncCleanup(self.mesh.close)
-        await self.mesh.join("agent_1")
+        await add_peer(self.mesh, "agent_1")
         self.mesh.schedule = self.schedule
         responses = await asyncio.gather(
             *(
@@ -78,7 +79,7 @@ class RolloutTests(IsolatedAsyncioTestCase):
         spawn = Spawn(role=worker, max_agents=4, max_depth=3)
         self.mesh = Mesh(chat, spawn)
         self.addAsyncCleanup(self.mesh.close)
-        await self.mesh.join("lead")
+        await add_peer(self.mesh, "lead")
         self.mesh.schedule = self.schedule
         question = "Check {name} without changing it"
         result = await self.mesh.dispatch("lead", "spawn", {"instructions": question})
@@ -144,8 +145,8 @@ class RolloutTests(IsolatedAsyncioTestCase):
         async with Mesh(plugins=[Messaging], budgets=budgets) as first:
             async with Mesh(plugins=[Messaging], budgets=budgets) as second:
                 for mesh in (first, second):
-                    await mesh.join("alice")
-                    await mesh.join("bob")
+                    await add_peer(mesh, "alice")
+                    await add_peer(mesh, "bob")
                 self.assertIsNot(first.plugins[0], second.plugins[0])
                 await first.dispatch(
                     "alice", "message", {"to": "bob", "text": "private"}
@@ -238,7 +239,7 @@ class RolloutTests(IsolatedAsyncioTestCase):
             budgets={"time": Budget(0.03, resource="seconds")},
         )
         self.addAsyncCleanup(mesh.close)
-        await mesh.join("a")
+        await add_peer(mesh, "a")
         result = await asyncio.wait_for(mesh.dispatch("a", "slow", {}), 1)
         self.assertIn("exhausted", result["error"])
         self.assertIn(

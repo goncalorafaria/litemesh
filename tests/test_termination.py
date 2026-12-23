@@ -1,6 +1,7 @@
 import asyncio
 from unittest import IsolatedAsyncioTestCase
 
+from roster import add_peer, fixed_mesh
 from tmax_async_spawn.direct_runner import DirectTurns
 
 from litemesh import (
@@ -43,7 +44,7 @@ class ParentAndWorker:
 class TerminationTests(IsolatedAsyncioTestCase):
     async def team(self, policy):
         store = MemoryStore()
-        mesh = await Mesh.fixed(
+        mesh = await fixed_mesh(
             [Port(name="alice"), Port(name="bob")],
             Submissions(store),
             store=store,
@@ -77,7 +78,7 @@ class TerminationTests(IsolatedAsyncioTestCase):
         self.assertEqual(mesh.outcome.submitted_by, "bob")
         self.assertTrue(mesh.agents["alice"].team_submitted())
         with self.assertRaisesRegex(ValueError, "ended"):
-            await mesh.join("late")
+            await add_peer(mesh, "late")
         await mesh.finish("bob")
         ends = [e for e in mesh.recorder.snapshot() if e["event"] == "rollout_ended"]
         self.assertEqual(len(ends), 1)
@@ -116,9 +117,7 @@ class TerminationTests(IsolatedAsyncioTestCase):
                 starting_messages=[{"role": "user", "content": "parent"}],
                 tools=[spawn, submit],
             )
-            async with Mesh(
-                spawn, submit, store=store, termination=policy
-            ) as mesh:
+            async with Mesh(spawn, submit, store=store, termination=policy) as mesh:
                 root = await mesh.add_agent(parent.create("root"))
                 runner = Runner(mesh, DirectTurns(ParentAndWorker(mesh)))
                 await asyncio.wait_for(runner.run([root]), 2)
