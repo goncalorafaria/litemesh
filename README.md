@@ -1,5 +1,9 @@
 # LiteMesh
 
+LiteMesh is a simple Python package for describing and running multi-agent harnesses. You choose how agents communicate, which tools they can use, and what they share, from a terminal sandbox to a library of evidence gathered through web search.
+
+The design is event-driven. One agent’s tool call can notify another agent or wake it from a wait. For example, when a researcher publishes a source, a teammate waiting for new evidence can start checking it right away.
+
 [Documentation website](https://goncalorafaria.github.io/litemesh/) · [PyPI](https://pypi.org/project/litemesh/)
 
 Install with Python 3.12 using `python -m pip install litemesh`.
