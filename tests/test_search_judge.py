@@ -1,15 +1,16 @@
 """Exercise the real JudgeClient against a local HTTP gateway."""
 
+import asyncio
 from tempfile import TemporaryDirectory
 from unittest import IsolatedAsyncioTestCase
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
-from agent_search.clients import SearchClients, healthy_gateway
+from agent_search.clients import SearchClients
 from agent_search.environment import SearchEnv, SearchEnvConfig
 from agent_search.search_judge import judge_team
 from aiohttp import web
 from aiohttp.test_utils import TestServer
-from literegistry.coop.endpoints import get_endpoint_registry
+from literegistry.coop.endpoints import get_endpoint_registry, wait_for_endpoint
 
 
 class GatewayGrading(IsolatedAsyncioTestCase):
@@ -33,9 +34,24 @@ class GatewayGrading(IsolatedAsyncioTestCase):
     async def health(self, request):
         return web.Response(text="healthy")
 
+    async def tool(self, request):
+        body = await request.json()
+        return web.json_response({"path": request.path, "body": body})
+
     async def grade(self, request):
         self.requests.append(await request.json())
         return web.json_response({"judgments": [{"label": self.label}]})
+
+    async def test_ungraded_environment_skips_judge_setup(self):
+        env = SearchEnv(
+            SearchEnvConfig(taskset={"id": "agent_search", "dataset": "/unused"})
+        )
+        task, mesh = Mock(), Mock()
+        task.data.row = {"question": "Ungraded"}
+        with patch.object(env.clients, "judge") as judge:
+            await env.record_result(task, mesh, {"answers": {}}, "group")
+        judge.assert_not_called()
+        mesh.metrics.record_traces.assert_called_once_with(mesh, {})
 
     async def test_gateway_selects_pool_separately_from_model(self):
         clients = SearchClients()
@@ -45,7 +61,7 @@ class GatewayGrading(IsolatedAsyncioTestCase):
             self.row,
             ["a", "b", "c"],
             {"a": "Paris", "b": "Paris, France"},
-            clients=clients,
+            clients.judge(self.row),
         )
         self.assertEqual([r["correct"] for r in results.values()], [1, 1, 0])
         self.assertCountEqual(
@@ -61,7 +77,9 @@ class GatewayGrading(IsolatedAsyncioTestCase):
         del self.row["search_judge"]["service"]
         self.label = "error"
         with self.assertRaisesRegex(RuntimeError, "Invalid judge label"):
-            await judge_team(self.row, ["a"], {"a": "Paris"})
+            await judge_team(
+                self.row, ["a"], {"a": "Paris"}, SearchClients().judge(self.row)
+            )
         self.assertEqual(self.requests[0]["model_path"], "judge")
 
     async def test_rediscover_after_cached_gateway_disappears(self):
@@ -69,31 +87,41 @@ class GatewayGrading(IsolatedAsyncioTestCase):
         location = f"sqlite://{directory}/head.sqlite3"
         registry = get_endpoint_registry(location)
         self.addAsyncCleanup(registry.close)
-        self.row["search_judge"]["registry"] = "head+" + location
-        self.row["search_gateway_url"] = "http://unused"
+        del self.row["search_gateway_url"]
         await registry.publish(
             "gateway", str(self.server.make_url("/")), publisher_id="primary"
         )
         lookup = self.enterContext(
-            patch("agent_search.clients.healthy_gateway", wraps=healthy_gateway)
+            patch(
+                "literegistry_tool_client.gateway.wait_for_endpoint",
+                wraps=wait_for_endpoint,
+            )
         )
         env = SearchEnv(
             SearchEnvConfig(
                 taskset={"id": "agent_search", "dataset": "/unused"},
-                judge_registry="head+" + location,
+                gateway_registry="head+" + location,
             )
         )
         await env.start()
         self.addAsyncCleanup(env.stop)
         clients = env.clients
-        lookup.assert_awaited_once_with(location)
-        await judge_team(self.row, ["a"], {"a": "Paris"}, clients=clients)
-        lookup.assert_awaited_once_with(location)
+        judge = clients.judge(self.row)
+        lookup.assert_awaited_once_with(
+            location, "gateway", timeout=30, healthcheck="http"
+        )
+        await judge_team(self.row, ["a"], {"a": "Paris"}, judge)
+        lookup.assert_awaited_once_with(
+            location, "gateway", timeout=30, healthcheck="http"
+        )
+        search, fetch, terminal = clients.for_row(self.row)
         await self.server.close()
 
         app = web.Application()
         app.router.add_get("/health", self.health)
         app.router.add_post("/judge", self.grade)
+        app.router.add_post("/search", self.tool)
+        app.router.add_post("/terminal", self.tool)
         replacement = TestServer(app)
         await replacement.start_server()
         self.addAsyncCleanup(replacement.close)
@@ -101,10 +129,20 @@ class GatewayGrading(IsolatedAsyncioTestCase):
             "gateway", str(replacement.make_url("/")), publisher_id="primary"
         )
         answers = {"a": "Paris", "b": "Paris"}
-        results = await judge_team(self.row, list(answers), answers, clients=clients)
+        results, links, page, pipeline = await asyncio.gather(
+            judge_team(self.row, list(answers), answers, judge),
+            search.execute(query="Paris"),
+            fetch.execute(url="https://example.org"),
+            terminal.execute(command="head", contents="Paris"),
+        )
+        self.assertEqual((links["path"], links["body"]["mode"]), ("/search", "query"))
+        self.assertEqual((page["path"], page["body"]["mode"]), ("/search", "url"))
+        self.assertEqual(pipeline["path"], "/terminal")
+        self.assertIs(clients.for_row(self.row)[0], search)
+        self.assertIs(clients.judge(self.row), judge)
         self.assertEqual(len(self.requests), 3)
         self.assertEqual(lookup.await_count, 2)
-        await judge_team(self.row, list(answers), answers, clients=clients)
+        await judge_team(self.row, list(answers), answers, judge)
         self.assertEqual(lookup.await_count, 2)
         for result in results.values():
             self.assertEqual(result["endpoint"], str(replacement.make_url("/judge")))

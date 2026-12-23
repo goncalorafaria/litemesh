@@ -43,7 +43,7 @@ Verifiers uses trace-specific interception endpoints and credentials. Its [chat 
 | --- | --- | --- |
 | [Search](https://github.com/goncalorafaria/litemesh/blob/main/examples/agent_search/mesh.py) | Fixed peers with shared evidence | Peers submit private answers. The [environment](https://github.com/goncalorafaria/litemesh/blob/main/examples/agent_search/environment.py) judges the answers. |
 | [Fixed terminal](https://github.com/goncalorafaria/litemesh/blob/main/examples/agent_terminal/mesh.py) | Equal peers in one shell environment | The first valid submission ends peer work. The [environment](https://github.com/goncalorafaria/litemesh/blob/main/examples/agent_terminal/environment.py) verifies after the turns exit. |
-| [Spawning terminal](https://github.com/goncalorafaria/litemesh/blob/main/tmax-subagent-async-spawn/src/mesh.py) | One leader | Children report to their parent. The leader submits the shared workspace for verification. |
+| [Spawning terminal](https://github.com/goncalorafaria/litemesh/blob/main/examples/agent_terminal_spawn/mesh.py) | One leader | Children report to their parent. The leader submits the shared workspace for verification. |
 
 The mesh builds roles from shared plugin instances and creates agents from those roles. The runner requires each registered initial agent exactly once. Use `mesh.describe()` here to inspect the roster before calling the model.
 
@@ -82,7 +82,7 @@ lead = Role(
 mesh = Mesh(chat, spawn, store=store)
 ```
 
-Register `lead.create("lead", task=question)` as the initial agent. When it calls `spawn(instructions="Check the proposed fix for races")`, the worker sees that text as its user message and `lead` in its system message. It gets a fresh conversation and port. The model cannot choose a different role or inherit extra tools. This example uses DMs for feedback. For structured reports, see the [terminal worker and its submission tool](https://github.com/goncalorafaria/litemesh/blob/main/tmax-subagent-async-spawn/src/mesh.py).
+Register `lead.create("lead", task=question)` as the initial agent. When it calls `spawn(instructions="Check the proposed fix for races")`, the worker sees that text as its user message and `lead` in its system message. It gets a fresh conversation and port. The model cannot choose a different role or inherit extra tools. This example uses DMs for feedback. For structured reports, see the [terminal worker and its submission tool](https://github.com/goncalorafaria/litemesh/blob/main/examples/agent_terminal_spawn/mesh.py).
 
 By default, workers cannot delegate further. The terminal harness sets `recursive=True` so that workers can spawn the same role when another level fits within `max_depth`. The leader is at depth zero. With `max_depth=1`, only the leader can delegate.
 

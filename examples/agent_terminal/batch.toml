@@ -1,0 +1,17 @@
+model = "served-model"
+model_url = "http://127.0.0.1:8000/v1"
+output_dir = "runs/terminal-team"
+processes = 2
+concurrency = 8
+rollouts_per_task = 1
+timeout_seconds = 14400
+
+[env]
+id = "agent_terminal"
+podman_registry = "head+sqlite:///weka/example/registries/podman.sqlite3"
+max_agents = 4
+terminal_mode = "streaming"
+
+[env.taskset]
+id = "tmax_async_spawn"
+dataset = "/weka/example/tblite/tasks.jsonl"

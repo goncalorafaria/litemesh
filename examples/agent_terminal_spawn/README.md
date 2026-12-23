@@ -1,9 +1,11 @@
 # Spawn harness
 
-Both variants use the same [Verifiers environment](src/environment.py) and [team runner](../litemesh/runner.py). Set `spawn_mode = "async"` (default) for an immediate child ID, messages, and submission notifications. Set `spawn_mode = "sync"` to pause the caller and receive the child’s final report as the result of `spawn`. The sync variant defaults to blocking `bash`. In Python, use `from tmax_async_spawn.sync import load_environment`. The [sync module](src/sync.py) also provides the `tmax-sync` command. Run the [sync example](examples/sync.toml) with the same CLI.
+For multiple tasks, edit [batch.toml](batch.toml) and run `litemesh-collect --config examples/agent_terminal_spawn/batch.toml`. See [batch inference](../README.md) for process and concurrency settings.
+
+Both variants use the same [Verifiers environment](environment.py) and [team runner](../../litemesh/runner.py). Set `spawn_mode = "async"` (default) for an immediate child ID, messages, and submission notifications. Set `spawn_mode = "sync"` to pause the caller and receive the child’s final report as the result of `spawn`. The sync variant defaults to blocking `bash`. In Python, use `from tmax_async_spawn.sync import load_environment`. The [sync module](sync.py) also provides the `tmax-sync` command. Run the [sync example](configs/sync.toml) with the same CLI.
 
 ```bash
-tmax-async-spawn --config tmax-subagent-async-spawn/examples/sync.toml
+tmax-async-spawn --config examples/agent_terminal_spawn/configs/sync.toml
 ```
 
 
@@ -13,13 +15,13 @@ From the repository root in a Python 3.12 environment:
 python -m pip install -e .
 ```
 
-Set the served model name, endpoint, task and output path in a copy of `examples/streaming.toml` from this package, then run `tmax-async-spawn --config path/to/config.toml`. The leader and its workers share a Podman container. Choose `terminal_mode` of `streaming` for command handles or `bash` for blocking commands.
+Set the served model name, endpoint, task and output path in a copy of `configs/streaming.toml` from this package, then run `tmax-async-spawn --config path/to/config.toml`. The leader and its workers share a Podman container. Choose `terminal_mode` of `streaming` for command handles or `bash` for blocking commands.
 
 For gvLLM, set `inference_backend = "gvllm"` and route the endpoint to one engine started with `--scheduling-policy group`. Each attempt gets a fresh group ID shared by the leader and all descendants. The declared group size is `max_agents`, including the leader.
 
 ## Load the Verifiers environment
 
-[SpawnEnv and its loader](src/environment.py) define the Verifiers interface. Each rollout opens a shared task container and calls [Runner](../litemesh/runner.py) to run the leader and its children.
+[SpawnEnv and its loader](environment.py) define the Verifiers interface. Each rollout opens a shared task container and calls [Runner](../../litemesh/runner.py) to run the leader and its children.
 
 ```python
 from tmax_async_spawn import load_environment

@@ -1,5 +1,11 @@
 # LiteMesh
 
+LiteMesh is a simple Python package for describing and running multi-agent harnesses. You choose how agents communicate, which tools they can use, and what they share, from a terminal sandbox to a library of evidence gathered through web search.
+
+The design is event-driven. One agent’s tool call can notify another agent or wake it from a wait. For example, when a researcher publishes a source, a teammate waiting for new evidence can start checking it right away.
+
+LiteMesh integrates closely with **Prime Intellect’s Verifiers** and **LiteRegistry**. Verifiers runs the same harness for inference, evaluation, and training. LiteRegistry connects agents to model servers, web search, shared sandboxes, and judges.
+
 [Documentation website](https://goncalorafaria.github.io/litemesh/) · [PyPI](https://pypi.org/project/litemesh/)
 
 Install with Python 3.12 using `python -m pip install litemesh`.
@@ -105,7 +111,7 @@ await mesh.add_agent(agent)
 
 Both `Role` and `Agent` require `starting_messages`. A role renders named slots such as `{name}`, `{parent_id}` and `{question}` once. Inserted values and tool call arguments stay literal. An agent keeps the rendered opening separate from its live `messages`. Use an empty list for tool-only replays.
 
-A watcher list adds `Wait` and `Notifications`. For agent-specific subscriptions, pass a function that accepts the agent and returns its watchers. Omit `watchers` to expose only the listed tools. See the [leader and worker roles](tmax-subagent-async-spawn/src/mesh.py) for both modes.
+A watcher list adds `Wait` and `Notifications`. For agent-specific subscriptions, pass a function that accepts the agent and returns its watchers. Omit `watchers` to expose only the listed tools. See the [leader and worker roles](examples/agent_terminal_spawn/mesh.py) for both modes.
 
 ### Inspect a mesh
 
@@ -144,7 +150,7 @@ Each Verifiers environment declares its team in code. Edit the mesh to change pl
 | --- | --- |
 | [SearchEnv](examples/agent_search/environment.py) | [SearchMesh](examples/agent_search/mesh.py) registers four peers before the first turn |
 | [TerminalEnv](examples/agent_terminal/environment.py) | [TerminalMesh](examples/agent_terminal/mesh.py) starts four equal peers in one shared container |
-| [SpawnEnv](tmax-subagent-async-spawn/src/environment.py) | [TerminalSpawnMesh](tmax-subagent-async-spawn/src/mesh.py) adds the leader and spawned children to one shared container |
+| [SpawnEnv](examples/agent_terminal_spawn/environment.py) | [TerminalSpawnMesh](examples/agent_terminal_spawn/mesh.py) adds the leader and spawned children to one shared container |
 
 Use the native Verifiers constructors directly.
 
@@ -177,6 +183,12 @@ env = load_environment("tasks.jsonl", "head+sqlite:///weka/path/head.sqlite3", m
 ```
 
 Like search, fixed terminal teams sample distinct IDs from a pool of 64 and shuffle each peer list. Set the task row’s `evaluation_seed` to reproduce both. All peers receive the same task and a [prompt](examples/agent_terminal/prompts/peer.txt) listing their teammates. They can broadcast, DM, wait and read shared command output. Each watches its own command progress and completion. The roster stays fixed. The first valid `submit` ends team work, releases waiters and triggers one private grade shared by every trace. The export records `submitted_by`.
+
+For batch inference, choose a [harness config](examples/README.md) and set the model, dataset and gateway. The [rollout collector](litemesh/collect.py) shares the concurrency limit across processes. Each rollout can run multiple agents.
+
+```bash
+litemesh-collect --config examples/agent_terminal_spawn/batch.toml --processes 4 --concurrency 16
+```
 
 Edit [terminal_team.toml](examples/terminal_team.toml) for your dataset, model and Podman fleet, then run `python -m agent_terminal --config examples/terminal_team.toml`. Set `terminal_mode = "bash"` for blocking commands. Streaming is the default.
 
@@ -266,7 +278,7 @@ env = ReportsOnlyEnv(spawn_config)
 In the [four-agent streaming trace](tests/rollouts/streaming.json), a worker starts a build.
 
 1. `bash_start` returns the command ID `build` directly to the worker.
-2. [Commands](tmax-subagent-async-spawn/src/commands.py) publishes `command_output` after 9 characters arrive. The [dispatcher](litemesh/dispatcher.py) routes the event to matching subscribers.
+2. [Commands](examples/agent_terminal_spawn/commands.py) publishes `command_output` after 9 characters arrive. The [dispatcher](litemesh/dispatcher.py) routes the event to matching subscribers.
 3. `Wait` wakes the worker. `Notifications` includes the count on the wait result. The worker calls `bash_read` to consume the text.
 4. The command exits. `command_finished` replaces the progress notice with exit code 0 and 12 cumulative characters, including the 9 already read.
 
@@ -308,7 +320,7 @@ Paths resolve relative to the config file. Start with a copy of [message.json](l
 
 ### Streaming commands
 
-The [terminal mesh](tmax-subagent-async-spawn/src/mesh.py) subscribes each agent to its own commands. The harness can also subscribe a teammate by command ID.
+The [terminal mesh](examples/agent_terminal_spawn/mesh.py) subscribes each agent to its own commands. The harness can also subscribe a teammate by command ID.
 
 - `wait(events=["command_output"], resource_id=command_id)` waits for output.
 - `wait(events=["command_finished"], resource_id=command_id)` waits for completion.
@@ -332,11 +344,11 @@ The [Verifiers environment](examples/agent_search/environment.py), [gateway clie
 
 Run the [four-agent example](examples/search_team.py) from the checkout with the project dependencies installed. Each JSONL row needs a `question`. For grading, include `answer` and `"search_judge": {"model": "your-judge-model", "service": "judge"}`. Use a PrimeBeaker gateway with `/judge` enabled at the same base URL as `/search` and `/terminal`. The gateway selects the JudgeAPI worker pool using `service` (default `judge`).
 
-For judge gateway failover, set `SearchEnvConfig.judge_registry` (the CLI reads `search_judge.registry` from the selected row) to a head such as `head+sqlite:///path/to/head.sqlite3` that publishes a `gateway` endpoint with `/health` and `/judge`. The environment resolves the gateway at startup, reuses it across rollouts and refreshes it once on connection failure, timeout or HTTP 502/503/504. Without a registry, grading uses the fixed `search_gateway_url`. Set `SEARCH_MODEL_API_KEY` for the model endpoint.
+Set `SearchEnvConfig.gateway_registry` to a head such as `head+sqlite:///path/to/head.sqlite3` that publishes a healthy `gateway` endpoint. Search, page fetches, terminal commands and grading share one startup lookup. A connection failure, timeout or HTTP 502/503/504 triggers a shared refresh and one retry. For a fixed gateway, pass `--search_gateway_url` instead. Set `SEARCH_MODEL_API_KEY` for the model endpoint.
 
 ```bash
 python -m examples.search_team --input_path questions.jsonl --index 0 \
-  --model "$MODEL" --model_url "$MODEL_URL" --search_gateway_url "$GATEWAY_URL"
+  --model "$MODEL" --model_url "$MODEL_URL" --gateway_registry "$HEAD_REGISTRY"
 ```
 
 `messaging.watch_broadcast()` follows the `all` forum. Adding `messaging.watch_broadcast(tag="general")` lets the team send `message(to="all", tag="general", text=...)`. Tags filter notifications and waits. Broadcasts remain readable by every teammate.
@@ -399,11 +411,11 @@ def new_store():
     return MemoryStore(collections={"web_assets": cache.collection("web_assets")})
 ```
 
-Use `MemoryStore(storage=cache)` to back all named collections with the same service. Create a fresh namespace per rollout and close the shared client after all rollouts. Cache entries can expire or be evicted. Keep waits and locks on one event loop. [Streaming command buffers](tmax-subagent-async-spawn/src/command_store.py) use a separate interface for blocking reads.
+Use `MemoryStore(storage=cache)` to back all named collections with the same service. Create a fresh namespace per rollout and close the shared client after all rollouts. Cache entries can expire or be evicted. Keep waits and locks on one event loop. [Streaming command buffers](examples/agent_terminal_spawn/command_store.py) use a separate interface for blocking reads.
 
 ## TMax
 
-Run a [fixed four-agent team](true-multiagent/) or let a leader [spawn workers](tmax-subagent-async-spawn/README.md). Each team shares one Podman container. The Beaker collector below uses the spawn harness and saves graded rollouts on Weka.
+Run a [fixed four-agent team](examples/tmax_subagent_async/) or let a leader [spawn workers](examples/agent_terminal_spawn/README.md). Each team shares one Podman container. The Beaker collector below uses the spawn harness and saves graded rollouts on Weka.
 
 ## Run on Beaker
 
@@ -431,8 +443,8 @@ mkdir -p "$run_dir"
 for job in fleet engine collector; do
   sed "s|RUN_DIR|$run_dir|g" "deployment/specs/$job.json" > "$run_dir/$job.json"
 done
-cp synthetic-data/example-openai.toml "$run_dir/run.toml"
-cp -r synthetic-data/hints "$run_dir/"
+cp examples/collection/example-openai.toml "$run_dir/run.toml"
+cp -r examples/collection/hints "$run_dir/"
 ```
 
 - In `collector.json`, replace `YOUR_COLLECTOR_IMAGE` with the published Beaker image ID.
@@ -463,18 +475,18 @@ With an existing fleet and registered model, point `run.toml` at their head and 
 
 ## Run benchmark evals
 
-Use the same collector image, `collector.json`, shared head, and launch command as above. For a fresh eval directory, copy [tblite.toml](synthetic-data/tblite.toml) or [terminal-bench-2.1.toml](synthetic-data/terminal-bench-2.1.toml) as `run.toml`. Set its `head`, `model`, and `inference_backend` to match your serving setup. Each source row supplies its own task image and private verifier.
+Use the same collector image, `collector.json`, shared head, and launch command as above. For a fresh eval directory, copy [tblite.toml](examples/collection/tblite.toml) or [terminal-bench-2.1.toml](examples/collection/terminal-bench-2.1.toml) as `run.toml`. Set its `head`, `model`, and `inference_backend` to match your serving setup. Each source row supplies its own task image and private verifier.
 
 Both presets request five rollouts per task and up to 256 concurrent teams. Adjust `concurrency` for your fleet capacity. To compare blocking and streaming bash, run each `terminal_mode` in its own eval directory.
 
 ## Harnesses
 
-- [Fixed four-agent team](true-multiagent/) uses `tmax-infer`.
-- [Async and blocking spawn](tmax-subagent-async-spawn/README.md) share a Verifiers environment. Set `spawn_mode` to `async` or `sync` in the run TOML.
+- [Fixed four-agent team](examples/tmax_subagent_async/) uses `tmax-infer`.
+- [Async and blocking spawn](examples/agent_terminal_spawn/README.md) share a Verifiers environment. Set `spawn_mode` to `async` or `sync` in the run TOML.
 
 ## Code
 
-All modules below are in [true-multiagent/src/](true-multiagent/src/):
+All modules below are in [examples/tmax_subagent_async/](examples/tmax_subagent_async/):
 
 - `basic_inference_demo.py`: dataset inference, resume, and trace export.
 - `environment.py` and `state.py`: team execution and member state.

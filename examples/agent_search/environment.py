@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 import verifiers.v1 as vf
-from pydantic import Field
+from pydantic import AliasChoices, Field
 
 from litemesh import Budget, MemoryStore, MeshEnv
 from litemesh.inference import Backend
@@ -70,7 +70,11 @@ class SearchEnvConfig(vf.EnvConfig):
     agent_2: vf.AgentConfig = vf.AgentConfig(harness={"id": "null"})
     agent_3: vf.AgentConfig = vf.AgentConfig(harness={"id": "null"})
     agent_4: vf.AgentConfig = vf.AgentConfig(harness={"id": "null"})
-    judge_registry: str | None = Field(None, min_length=1)
+    gateway_registry: str | None = Field(
+        None,
+        min_length=1,
+        validation_alias=AliasChoices("gateway_registry", "judge_registry"),
+    )
     max_agents: Literal[4] = 4
     inference_backend: Backend = "openai"
     agent_name_pool_size: int | None = Field(64, ge=18, le=65536)
@@ -93,7 +97,7 @@ class SearchEnvConfig(vf.EnvConfig):
 class SearchEnv(MeshEnv, vf.Env[SearchEnvConfig]):
     def __init__(self, config, *, store_factory=MemoryStore):
         super().__init__(config, store_factory=store_factory)
-        self.clients = SearchClients(config.judge_registry)
+        self.clients = SearchClients(config.gateway_registry)
         self.templates = prompt_templates()
 
     async def start(self):
@@ -118,9 +122,11 @@ class SearchEnv(MeshEnv, vf.Env[SearchEnvConfig]):
             yield mesh
 
     async def record_result(self, task, mesh, result, group_id):
-        judgments = await judge_team(
-            task.data.row, mesh.names, result["answers"], clients=self.clients
-        )
+        row = task.data.row
+        judgments = {}
+        if row.get("search_judge") is not None:
+            client = self.clients.judge(row)
+            judgments = await judge_team(row, mesh.names, result["answers"], client)
         mesh.metrics.record_traces(mesh, judgments)
 
     async def finalize(self, task: SearchTask, episode: vf.Episode) -> None:

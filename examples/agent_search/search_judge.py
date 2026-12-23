@@ -3,10 +3,7 @@
 import asyncio
 import json
 
-import aiohttp
 from literegistry_tool_client import JudgeClient
-
-from .clients import SearchClients
 
 RUBRIC = """Does the submitted answer match the ground truth? Accept equivalent names or wording.
 Ground truth: {answer}"""
@@ -25,16 +22,7 @@ def parse_judgment(response):
     return int(label == "pass")
 
 
-def gateway_failure(error):
-    # ToolClient wraps network failures and HTTP status codes in RuntimeError.
-    return isinstance(
-        error.__cause__, (aiohttp.ClientConnectionError, TimeoutError)
-    ) or str(error).startswith(
-        tuple(f"Judge request failed with HTTP {code} " for code in (502, 503, 504))
-    )
-
-
-async def judge_answer(row, answer, clients):
+async def judge_answer(row, answer, client):
     reference = row.get("answer")
     if reference is None or reference == "":
         raise ValueError("Graded search requires a hidden ground-truth answer")
@@ -52,24 +40,7 @@ async def judge_answer(row, answer, clients):
             )
         ],
     }
-    config = row["search_judge"]
-    for attempt in range(2):
-        selected = clients.judge_gateway
-        gateway = selected[0] if selected else row["search_gateway_url"].rstrip("/")
-        client = JudgeClient(
-            gateway + "/judge",
-            service_model_path=config.get("service", "judge"),
-            timeout=config.get("timeout", 7500),
-            max_retries=1,
-            http_session=clients.session,
-        )
-        try:
-            response = await client.verify_output(**request)
-            break
-        except RuntimeError as error:
-            if attempt or selected is None or not gateway_failure(error):
-                raise
-            await clients.refresh_judge_gateway(selected)
+    response = await client.verify_output(**request)
     return {
         "correct": parse_judgment(response),
         "request": request,
@@ -78,20 +49,9 @@ async def judge_answer(row, answer, clients):
     }
 
 
-async def judge_team(row, names, answers, *, clients=None):
-    """Share gateway discovery and HTTP connections across submissions."""
-    if row.get("search_judge") is None:
-        return {}
-    if clients is None:
-        clients = SearchClients()
-    registry = row["search_judge"].get("registry")
-    if registry and registry != clients.judge_registry:
-        raise ValueError(
-            "Set SearchEnvConfig.judge_registry before starting the environment"
-        )
-    if clients.judge_registry and clients.judge_gateway is None:
-        raise RuntimeError("Open SearchClients before grading with gateway discovery")
+async def judge_team(row, names, answers, client: JudgeClient):
+    """Grade submissions concurrently and preserve the roster order."""
     results = await asyncio.gather(
-        *(judge_answer(row, answers.get(name), clients) for name in names)
+        *(judge_answer(row, answers.get(name), client) for name in names)
     )
     return dict(zip(names, results, strict=True))

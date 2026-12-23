@@ -1,4 +1,4 @@
-"""Run one four-agent search episode with a resolved LiteRegistry gateway URL."""
+"""Run one four-agent search episode with a LiteRegistry head or fixed gateway."""
 
 import asyncio
 import json
@@ -6,7 +6,6 @@ from pathlib import Path
 
 import fire
 import verifiers.v1 as vf
-
 from agent_search.environment import (
     SearchData,
     SearchEnv,
@@ -18,7 +17,7 @@ from agent_search.environment import (
 async def episode(config, index, row):
 
     settings = {
-        "judge_registry": (row.get("search_judge") or {}).get("registry"),
+        "gateway_registry": config.get("gateway_registry"),
         "max_agents": 4,
         "tools": config.get("tools", {}),
         "inference_backend": config.get("inference_backend", "openai"),
@@ -61,20 +60,23 @@ def run(
     input_path,
     model,
     model_url,
-    search_gateway_url,
+    search_gateway_url=None,
     index=0,
     output_tokens=65536,
     context_tokens=131072,
     tools=None,
     inference_backend="openai",
+    gateway_registry=None,
 ):
     """Read one JSONL question and print the Verifiers episode."""
     with Path(input_path).open() as source:
         row = json.loads(next(line for i, line in enumerate(source) if i == index))
     row.setdefault("id", str(index))
-    row["search_gateway_url"] = search_gateway_url
+    if search_gateway_url:
+        row["search_gateway_url"] = search_gateway_url
     config = {
         "input_path": str(input_path),
+        "gateway_registry": gateway_registry,
         "inference_backend": inference_backend,
         "model": model,
         "model_url": model_url,

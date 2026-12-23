@@ -56,7 +56,7 @@ For a complete example with a model endpoint, see the [four-agent search script]
 
 | Change | File |
 | --- | --- |
-| Which agents exist and what they can call | [SearchMesh](https://github.com/goncalorafaria/litemesh/blob/main/examples/agent_search/mesh.py), [TerminalMesh](https://github.com/goncalorafaria/litemesh/blob/main/examples/agent_terminal/mesh.py), [TerminalSpawnMesh](https://github.com/goncalorafaria/litemesh/blob/main/tmax-subagent-async-spawn/src/mesh.py) |
+| Which agents exist and what they can call | [SearchMesh](https://github.com/goncalorafaria/litemesh/blob/main/examples/agent_search/mesh.py), [TerminalMesh](https://github.com/goncalorafaria/litemesh/blob/main/examples/agent_terminal/mesh.py), [TerminalSpawnMesh](https://github.com/goncalorafaria/litemesh/blob/main/examples/agent_terminal_spawn/mesh.py) |
 | Initial conversation and per-agent subscriptions | [Role](https://github.com/goncalorafaria/litemesh/blob/main/litemesh/role.py) and [Port](https://github.com/goncalorafaria/litemesh/blob/main/litemesh/mesh.py) |
 | How children join a running team | [Spawn](https://github.com/goncalorafaria/litemesh/blob/main/litemesh/coop/spawn.py) and [Runner.schedule](https://github.com/goncalorafaria/litemesh/blob/main/litemesh/runner.py) |
 | Model requests and gVLLM grouping | [Inference adapters](https://github.com/goncalorafaria/litemesh/blob/main/litemesh/inference.py) |
