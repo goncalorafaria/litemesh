@@ -1,6 +1,6 @@
 # Spawn harness
 
-For multiple tasks, edit [batch.toml](batch.toml) and run `litemesh-infer --config examples/agent_terminal_spawn/batch.toml`. See [batch inference](../README.md) for process and concurrency settings.
+For multiple tasks, edit [batch.toml](batch.toml) and run `litemesh-collect --config examples/agent_terminal_spawn/batch.toml`. See [batch inference](../README.md) for process and concurrency settings.
 
 Both variants use the same [Verifiers environment](environment.py) and [team runner](../../litemesh/runner.py). Set `spawn_mode = "async"` (default) for an immediate child ID, messages, and submission notifications. Set `spawn_mode = "sync"` to pause the caller and receive the child’s final report as the result of `spawn`. The sync variant defaults to blocking `bash`. In Python, use `from tmax_async_spawn.sync import load_environment`. The [sync module](sync.py) also provides the `tmax-sync` command. Run the [sync example](configs/sync.toml) with the same CLI.
 

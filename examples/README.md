@@ -10,10 +10,10 @@ Pick a TOML file and set the dataset, model URL and output directory. Run from t
 | [VMAX](vmax/mesh.py) | [batch.toml](vmax/batch.toml) | A judge evaluates one rubric. |
 
 ```bash
-litemesh-infer --config examples/agent_terminal_spawn/batch.toml --processes 4 --concurrency 16
+litemesh-collect --config examples/agent_terminal_spawn/batch.toml --processes 4 --concurrency 16
 ```
 
-The [runner](../litemesh/infer.py) splits the total number of concurrent rollouts across processes. Each process opens the environment once and calls Verifiers’ `run_slot` for each assigned attempt. Each agent may make its own model request. For example, three simultaneous four-agent rollouts can issue twelve model requests at once.
+The [runner](../litemesh/collect.py) splits the total number of concurrent rollouts across processes. Each process opens the environment once and calls Verifiers’ `run_slot` for each assigned attempt. Each agent may make its own model request. For example, three simultaneous four-agent rollouts can issue twelve model requests at once.
 
 Use an empty output directory. Each file is named by zero-based task and attempt index. A completed episode is saved as JSON, including failed grades. Exceptions that prevent an episode from being returned produce an `.error.txt` file. The runner continues with other tasks and exits nonzero on execution failures.
 

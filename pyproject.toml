@@ -28,7 +28,7 @@ dev = ["pytest>=8", "ruff"]
 primebeaker = ["primebeaker>=0.4.0"]
 
 [project.scripts]
-litemesh-infer = "litemesh.infer:cli"
+litemesh-collect = "litemesh.collect:cli"
 tmax-async-spawn = "tmax_async_spawn.basic_inference_demo:cli"
 tmax-sync = "tmax_async_spawn.sync:cli"
 tmax-infer = "tmax_subagent_async.basic_inference_demo:cli"

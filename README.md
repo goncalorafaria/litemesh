@@ -184,10 +184,10 @@ env = load_environment("tasks.jsonl", "head+sqlite:///weka/path/head.sqlite3", m
 
 Like search, fixed terminal teams sample distinct IDs from a pool of 64 and shuffle each peer list. Set the task row’s `evaluation_seed` to reproduce both. All peers receive the same task and a [prompt](examples/agent_terminal/prompts/peer.txt) listing their teammates. They can broadcast, DM, wait and read shared command output. Each watches its own command progress and completion. The roster stays fixed. The first valid `submit` ends team work, releases waiters and triggers one private grade shared by every trace. The export records `submitted_by`.
 
-For batch inference, choose a [harness config](examples/README.md) and set the model, dataset and gateway. The [inference runner](litemesh/infer.py) shares the concurrency limit across processes. Each rollout can run multiple agents.
+For batch inference, choose a [harness config](examples/README.md) and set the model, dataset and gateway. The [rollout collector](litemesh/collect.py) shares the concurrency limit across processes. Each rollout can run multiple agents.
 
 ```bash
-litemesh-infer --config examples/agent_terminal_spawn/batch.toml --processes 4 --concurrency 16
+litemesh-collect --config examples/agent_terminal_spawn/batch.toml --processes 4 --concurrency 16
 ```
 
 Edit [terminal_team.toml](examples/terminal_team.toml) for your dataset, model and Podman fleet, then run `python -m agent_terminal --config examples/terminal_team.toml`. Set `terminal_mode = "bash"` for blocking commands. Streaming is the default.

@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import pytest
 import verifiers.v1 as vf
 
-from litemesh.infer import assignments, capacities, serve
+from litemesh.collect import assignments, capacities, serve
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 
