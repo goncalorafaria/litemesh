@@ -4,6 +4,8 @@ LiteMesh is a simple Python package for describing and running multi-agent harne
 
 The design is event-driven. One agent’s tool call can notify another agent or wake it from a wait. For example, when a researcher publishes a source, a teammate waiting for new evidence can start checking it right away.
 
+LiteMesh integrates closely with **Prime Intellect’s Verifiers** and **LiteRegistry**. Verifiers runs the same harness for inference, evaluation, and training. LiteRegistry connects agents to model servers, web search, shared sandboxes, and judges.
+
 [Documentation website](https://goncalorafaria.github.io/litemesh/) · [PyPI](https://pypi.org/project/litemesh/)
 
 Install with Python 3.12 using `python -m pip install litemesh`.
