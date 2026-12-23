@@ -122,9 +122,11 @@ class SearchEnv(MeshEnv, vf.Env[SearchEnvConfig]):
             yield mesh
 
     async def record_result(self, task, mesh, result, group_id):
-        judgments = await judge_team(
-            task.data.row, mesh.names, result["answers"], clients=self.clients
-        )
+        row = task.data.row
+        judgments = {}
+        if row.get("search_judge") is not None:
+            client = self.clients.judge(row)
+            judgments = await judge_team(row, mesh.names, result["answers"], client)
         mesh.metrics.record_traces(mesh, judgments)
 
     async def finalize(self, task: SearchTask, episode: vf.Episode) -> None:

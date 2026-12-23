@@ -3,7 +3,7 @@
 import asyncio
 import json
 
-from .clients import SearchClients
+from literegistry_tool_client import JudgeClient
 
 RUBRIC = """Does the submitted answer match the ground truth? Accept equivalent names or wording.
 Ground truth: {answer}"""
@@ -49,18 +49,8 @@ async def judge_answer(row, answer, client):
     }
 
 
-async def judge_team(row, names, answers, *, clients=None):
-    """Share gateway discovery and HTTP connections across submissions."""
-    if row.get("search_judge") is None:
-        return {}
-    if clients is None:
-        clients = SearchClients()
-    registry = row["search_judge"].get("registry")
-    if registry and registry != clients.gateway_registry:
-        raise ValueError(
-            "Set SearchEnvConfig.gateway_registry before starting the environment"
-        )
-    client = clients.judge(row)
+async def judge_team(row, names, answers, client: JudgeClient):
+    """Grade submissions concurrently and preserve the roster order."""
     results = await asyncio.gather(
         *(judge_answer(row, answers.get(name), client) for name in names)
     )

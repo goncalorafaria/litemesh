@@ -15,6 +15,7 @@ class SearchClients:
 
     def __init__(self, gateway_registry=None):
         self.clients = {}
+        self.judges = {}
         self.gateway_registry = gateway_registry
         self.gateway = None
         self.session = None
@@ -26,10 +27,12 @@ class SearchClients:
             self.gateway = GatewayDiscovery(self.gateway_registry)
             await self.gateway.open()
         self.clients.clear()
+        self.judges.clear()
         self.session = aiohttp.ClientSession(cookie_jar=aiohttp.DummyCookieJar())
 
     async def close(self):
         self.clients.clear()
+        self.judges.clear()
         self.gateway = None
         if self.session is not None:
             await self.session.close()
@@ -45,14 +48,20 @@ class SearchClients:
             "http_session": self.session,
         }
 
-    def judge(self, row):
+    def judge(self, row) -> JudgeClient:
         config = row["search_judge"]
-        return JudgeClient(
-            **self.connection(row, "/judge"),
-            service_model_path=config.get("service", "judge"),
-            timeout=config.get("timeout", 7500),
-            max_retries=2 if self.gateway else 1,
-        )
+        connection = self.connection(row, "/judge")
+        service = config.get("service", "judge")
+        timeout = config.get("timeout", 7500)
+        key = (connection.get("server_url"), service, timeout)
+        if key not in self.judges:
+            self.judges[key] = JudgeClient(
+                **connection,
+                service_model_path=service,
+                timeout=timeout,
+                max_retries=2 if self.gateway else 1,
+            )
+        return self.judges[key]
 
     def for_row(self, row):
         search = self.connection(row, "/search")
